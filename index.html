@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Critters · Critterdex</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="#" data-home>🐾 <b>Critters</b><span>Critterdex</span></a>
+  <nav class="nav"><a data-nav href="#">🏆 Leaderboards</a><a data-nav href="#stats">📊 Statistics</a></nav>
+  <div class="habitat" id="habitat"></div>
+  <div class="search">
+    <input id="q" list="players" placeholder="Find a player…" autocomplete="off">
+    <datalist id="players"></datalist>
+  </div>
+  <button class="lang" id="lang" title="Language">DE</button>
+</header>
+
+<main id="app"><p class="loading">Loading…</p></main>
+
+<footer class="foot">
+  <span id="updated"></span>
+  <span>Play in chat: <code>!explore</code> · <code>!critterdex</code> · <code>!critters</code></span>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>
