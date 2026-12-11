@@ -68,6 +68,10 @@ function dataUrls() {
   if (h.endsWith(".github.io")) {
     const owner = h.split(".")[0];
     const repo = location.pathname.split("/").filter(Boolean)[0] || h;
+    // GitHub API first: no CDN cache, so new catches show up within a minute (60 requests/hour per visitor).
+    urls.push([`https://api.github.com/repos/${owner}/${repo}/contents/critters-data.json?ref=data&t=${Date.now()}`,
+               { headers: { Accept: "application/vnd.github.raw" } }]);
+    // fallback when the API limit is used up: raw file (cached by GitHub for up to 5 minutes)
     urls.push(`https://raw.githubusercontent.com/${owner}/${repo}/data/critters-data.json?t=${Date.now()}`);
   }
   urls.push("critters-data.json");
@@ -79,7 +83,8 @@ async function load() {
   META.critters.forEach(c => { SPECIES[c.id] = c; ORDER.push(c.id); });
   DATA = null;
   for (const url of dataUrls()) {
-    try { const r = await fetch(url, { cache: "no-store" }); if (r.ok) { DATA = await r.json(); break; } } catch { /* next */ }
+    const [u, opts] = Array.isArray(url) ? url : [url, {}];
+    try { const r = await fetch(u, { cache: "no-store", ...opts }); if (r.ok) { DATA = await r.json(); break; } } catch { /* next */ }
   }
   if (!DATA) DATA = { players: [], updated: null };
   DATA.players.forEach(p => {
