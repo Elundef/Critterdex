@@ -118,9 +118,9 @@ const ROWS = ["normal", "shiny", "fire", "water", "nature", "flower", "ice", "st
 const GLOW = { ice: "#9fdcff", fire: "#ff9a3c", shadow: "#8a5cc8", nature: "#9be07a", water: "#6fd0ff", storm: "#c8b8ff",
                light: "#fff2b0", crystal: "#7ff0e4", cosmic: "#6f7fff", flower: "#ffd1e3" };
 const TXT = {
-  en: { found: "{0} found", shiny: "SHINY!", legendary: "LEGENDARY!", tries: "after {0} tries · normally ~256",
+  en: { found: "{0} found", shiny: "SHINY!", legendary: "LEGENDARY!", shinyleg: "SHINY LEGENDARY!", tries: "after {0} tries · normally ~256",
         legnote: "a legendary critter appeared!" },
-  de: { found: "{0} hat gefunden", shiny: "SHINY!", legendary: "LEGENDÄR!", tries: "nach {0} Versuchen · normal ~256",
+  de: { found: "{0} hat gefunden", shiny: "SHINY!", legendary: "LEGENDÄR!", shinyleg: "SHINY LEGENDÄR!", tries: "nach {0} Versuchen · normal ~256",
         legnote: "ein legendärer Critter ist erschienen!" } };
 const t = (lang, k, ...a) => (TXT[lang] || TXT.en)[k].replace(/\{(\d)\}/g, (_, i) => a[i]);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -210,13 +210,13 @@ function next() {
   else if (e.critters === "trade") ms = showTrade(e, el);
   else if (e.critters === "duel") ms = showDuel(e, el);
   else if (e.critters === "legendary") {
-    ms = 9500;
+    ms = e.shiny ? 12000 : 9500;                       // a shiny legendary (~1 in 33,000) gets a longer show
     el.className = "stage shake";
     el.style.cssText = `--c1:${e.shiny ? "#ffd166" : "#ffe9a8"};--out:${(ms - 600) / 1000}s`;
     el.innerHTML = `<div class="dim"></div><div class="rays"></div><div class="ring"></div><div class="ring r2"></div>
-      ${sparkles(28, ["#ffd166", "#ff7ae0", "#7fc4ff", "#9be07a", "#ffffff"])}
+      ${sparkles(e.shiny ? 56 : 28, ["#ffd166", "#ff7ae0", "#7fc4ff", "#9be07a", "#ffffff"])}
       <div class="hero">${sprite(e, 9)}</div>
-      <div class="title leg">🐉 ${t(lang, "legendary")}</div>
+      <div class="title leg">${e.shiny ? "✨ " + t(lang, "shinyleg") + " ✨" : "👑 " + t(lang, "legendary")}</div>
       <div class="sub out">${esc(e.user)} · ${esc(e.name)}</div>
       <div class="note out">${e.shiny ? "✨ " + t(lang, "tries", e.tries) : t(lang, "legnote")}</div>`;
   } else if (e.critters === "shiny") {
@@ -260,7 +260,8 @@ if (Q.get("test")) {
     { critters: "found", user: "majus_nuss", species: "cat", element: "", shiny: false, name: "Cat", lang: "en" },
     { critters: "found", user: "lonosgames", species: "fox", element: "fire", shiny: false, name: "🔥 Fire Fox", lang: "en" },
     { critters: "shiny", user: "m4rlonvb", species: "otter", element: "", shiny: true, name: "✨ Otter", tries: 4, lang: "en" },
-    { critters: "legendary", user: "Elundef", species: "dragon", element: "", shiny: false, name: "Baby Dragon", lang: "en" } ];
+    { critters: "legendary", user: "Elundef", species: "gremlin", element: "", shiny: false, name: "Graffiti Chameleon", lang: "en" },
+    { critters: "legendary", user: "Elundef", species: "wisp", element: "", shiny: true, name: "✨ Will-o'-Wisp", tries: 812, lang: "en" } ];
   let i = 0;
   const loop = () => { push(demo[i++ % demo.length]); setTimeout(loop, i % demo.length === 0 ? 12000 : 5200); };
   loop();

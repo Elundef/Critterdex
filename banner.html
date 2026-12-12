@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Critters banner</title>
+<!--
+  Small info banner for the Critters game: how to play, current habitat, website.
+  Streamlabs: Browser Source, URL https://elundef.github.io/Critterdex/banner.html, 1920 x 1080.
+  Uses Streamer.bot's WebSocket server (same as overlay.html) for the habitat and the latest catch.
+  URL options:  ?lang=de | en | both (alternates)   ?pos=br | bl | tr | tl (corner, default br)
+                ?every=8 (seconds per line)   ?ws=127.0.0.1:8080   ?test=1 (demo events)
+-->
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent;
+    font-family: "Segoe UI", system-ui, sans-serif; color: #fff; }
+  .banner { position: absolute; display: flex; align-items: center; gap: 10px; height: 76px; padding: 0 26px 0 8px;
+    border-radius: 40px; background: linear-gradient(135deg, rgba(46, 36, 78, .93), rgba(30, 24, 52, .93));
+    border: 3px solid #8f7fd8; box-shadow: 0 6px 24px rgba(0, 0, 0, .4), 0 0 18px rgba(143, 127, 216, .45);
+    transition: border-color .4s, box-shadow .4s; }
+  .br { right: 34px; bottom: 34px; } .bl { left: 34px; bottom: 34px; }
+  .tr { right: 34px; top: 34px; }    .tl { left: 34px; top: 34px; }
+  .banner.flash { border-color: #ffd166; box-shadow: 0 6px 24px rgba(0, 0, 0, .4), 0 0 30px rgba(255, 209, 102, .8);
+    animation: bump .5s cubic-bezier(.2, 1.6, .4, 1); }
+  @keyframes bump { 40% { transform: scale(1.08); } }
+
+  .spr { --s: 2; --row: 0; width: calc(32px * var(--s)); height: calc(32px * var(--s)); image-rendering: pixelated; flex: none;
+    background-repeat: no-repeat; background-size: calc(256px * var(--s)) calc(32px * var(--s) * 12);
+    background-position-y: calc(-32px * var(--s) * var(--row)); animation: walk 1.76s steps(8) infinite; }
+  @keyframes walk { from { background-position-x: 0; } to { background-position-x: calc(-256px * var(--s)); } }
+  .glow { filter: drop-shadow(0 0 3px var(--g)) drop-shadow(0 0 8px var(--g)); }
+  .pop { animation: walk 1.76s steps(8) infinite, popin .5s cubic-bezier(.2, 1.6, .4, 1); }
+  @keyframes popin { from { transform: scale(0) rotate(-20deg); } }
+
+  .text { position: relative; height: 76px; min-width: 300px; overflow: hidden; }
+  .line { position: absolute; left: 0; top: 0; height: 76px; display: flex; flex-direction: column; justify-content: center;
+    white-space: nowrap; transition: transform .55s cubic-bezier(.5, 0, .2, 1), opacity .45s; }
+  .line.in { transform: translateY(0); opacity: 1; }
+  .line.below { transform: translateY(70%); opacity: 0; }
+  .line.above { transform: translateY(-70%); opacity: 0; }
+  .big { font-size: 27px; font-weight: 900; letter-spacing: .3px; text-shadow: 0 2px 0 #1a1430; }
+  .small { font-size: 17px; font-weight: 600; color: #cfc6f5; margin-top: 1px; }
+  .cmd { color: #ffd166; } .url { color: #9fe3ff; } .straw { color: #ff8fa3; }
+</style>
+</head>
+<body>
+<div id="b" class="banner"><div id="spr"></div><div class="text" id="text"></div></div>
+<script>
+const Q = new URLSearchParams(location.search);
+const ROWS = ["normal", "shiny", "fire", "water", "nature", "flower", "ice", "storm", "crystal", "light", "shadow", "cosmic"];
+const GLOW = { ice: "#9fdcff", fire: "#ff9a3c", shadow: "#8a5cc8", nature: "#9be07a", water: "#6fd0ff", storm: "#c8b8ff",
+               light: "#fff2b0", crystal: "#7ff0e4", cosmic: "#6f7fff", flower: "#ffd1e3" };
+const SITE = "elundef.github.io/Critterdex";
+const TXT = {
+  en: { play: ["🐾 Critters", "type <span class='cmd'>!explore</span> to find critters"],
+        hab: (h, m) => [h, m > 0 ? `habitat · changes in ${m} min` : "current habitat"],
+        site: ["📖 Your Critterdex", `<span class='url'>${SITE}</span>`],
+        shop: ["🍓 Critters shop", "<span class='straw'>strawberries</span> → lures, bait, Shiny Charm…"],
+        found: (u, c) => [c, `just found by ${u}!`],
+        newhab: h => ["🗺️ New habitat!", h] },
+  de: { play: ["🐾 Critters", "tippe <span class='cmd'>!explore</span> und finde Critter"],
+        hab: (h, m) => [h, m > 0 ? `Lebensraum · wechselt in ${m} Min` : "aktueller Lebensraum"],
+        site: ["📖 Dein Critterdex", `<span class='url'>${SITE}</span>`],
+        shop: ["🍓 Critters-Shop", "<span class='straw'>Erdbeeren</span> → Köder, Lockfutter, Glücksbringer…"],
+        found: (u, c) => [c, `gerade gefunden von ${u}!`],
+        newhab: h => ["🗺️ Neuer Lebensraum!", h] } };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+const box = document.getElementById("b");
+box.classList.add(["br", "bl", "tr", "tl"].includes(Q.get("pos")) ? Q.get("pos") : "br");
+const mode = Q.get("lang") || "en";
+let langTurn = 0;
+const lang = () => mode === "both" ? (langTurn % 2 ? "de" : "en") : (TXT[mode] ? mode : "en");
+
+// ---------- the critter walking in the banner ----------
+const CUTE = ["fox", "cat", "otter", "red_panda", "rabbit", "axolotl", "penguin", "hedgehog"];
+let cuteIdx = 0, shown = null, shownAt = 0;
+function setSprite(c) {
+  const v = c.element || (c.shiny ? "shiny" : "normal");
+  const g = GLOW[c.element] || (c.shiny ? "#ffe27a" : "");
+  document.getElementById("spr").innerHTML =
+    `<div class="spr pop${g ? " glow" : ""}" style="--row:${Math.max(0, ROWS.indexOf(v))};${g ? `--g:${g};` : ""}` +
+    `background-image:url('sprites/${encodeURIComponent(c.species)}.png')"></div>`;
+}
+function cute() { setSprite({ species: CUTE[cuteIdx++ % CUTE.length], element: "", shiny: false }); }
+cute();
+
+// ---------- rotating lines ----------
+let habitat = null;          // { icon, en, de, left, at }
+let special = [];            // one-off lines (new habitat, fresh catch) shown next
+let order = ["play", "hab", "site", "play", "shop"], step = 0;
+const text = document.getElementById("text");
+function render(pair) {
+  const old = text.querySelector(".line.in");
+  if (old) { old.classList.remove("in"); old.classList.add("above"); setTimeout(() => old.remove(), 600); }
+  const el = document.createElement("div");
+  el.className = "line below";
+  el.innerHTML = `<div class="big">${pair[0]}</div><div class="small">${pair[1]}</div>`;
+  text.appendChild(el);
+  // grow the box to the widest line so nothing is cut off
+  requestAnimationFrame(() => {
+    text.style.minWidth = Math.max(300, el.scrollWidth + 6) + "px";
+    el.classList.remove("below"); el.classList.add("in");
+  });
+}
+function habLeft() { return habitat ? Math.max(0, habitat.left - Math.floor((Date.now() - habitat.at) / 60000)) : 0; }
+function nextLine() {
+  if (special.length) { render(special.shift()); return; }
+  const L = TXT[lang()];
+  let k = order[step++ % order.length];
+  if (k === "hab" && !habitat) k = "site";
+  if (step % order.length === 0) { langTurn++; if (!shown || Date.now() - shownAt > 120000) { shown = null; cute(); } }
+  render(k === "hab" ? L.hab(`${habitat.icon} ${esc(habitat[lang()] || habitat.en)}`, habLeft()) : L[k]);
+}
+nextLine();
+setInterval(nextLine, (parseFloat(Q.get("every")) || 8) * 1000);
+
+function flash() { box.classList.remove("flash"); void box.offsetWidth; box.classList.add("flash"); setTimeout(() => box.classList.remove("flash"), 1600); }
+
+// ---------- events from the game ----------
+function handle(d) {
+  if (d.critters === "parade" && d.habitat) habitat = { icon: d.icon, en: d.en, de: d.de, left: d.left, at: Date.now() };
+  else if (d.critters === "habitat") {
+    const fresh = !habitat || habitat.en !== (d.en || d.name);
+    habitat = { icon: d.icon || "🗺️", en: d.en || d.name, de: d.de || d.name, left: 45, at: Date.now() };
+    if (fresh) { special.push(TXT[lang()].newhab(`${habitat.icon} ${esc(habitat[lang()] || habitat.en)}`)); flash(); nextLine(); }
+  } else if (["found", "shiny", "legendary"].includes(d.critters)) {
+    setSprite(d); shown = d; shownAt = Date.now();
+    if (d.critters !== "found") { special.push(TXT[lang()].found(esc(d.user), esc(d.name))); flash(); }
+  }
+}
+function connect() {
+  const ws = new WebSocket("ws://" + (Q.get("ws") || "127.0.0.1:8080") + "/");
+  ws.onopen = () => ws.send(JSON.stringify({ request: "Subscribe", id: "critters-banner", events: { General: ["Custom"] } }));
+  ws.onmessage = m => {
+    let d; try { d = JSON.parse(m.data); } catch { return; }
+    d = d && d.data && d.data.critters ? d.data : d;
+    if (d && d.critters) handle(d);
+  };
+  ws.onclose = () => setTimeout(connect, 3000);
+}
+connect();
+window.critterBanner = handle;
+
+if (Q.get("test")) {
+  handle({ critters: "parade", habitat: "volcano", icon: "🌋", en: "Volcano", de: "Vulkan", left: 23, list: [] });
+  setTimeout(() => handle({ critters: "found", user: "majus_nuss", species: "otter", element: "water", shiny: false, name: "💧 Water Otter" }), 3000);
+  setTimeout(() => handle({ critters: "shiny", user: "m4rlonvb", species: "fox", element: "", shiny: true, name: "✨ Fox" }), 20000);
+  setTimeout(() => handle({ critters: "habitat", habitat: "neon_alley", icon: "🏙️", en: "Neon Alley", de: "Neongasse" }), 36000);
+}
+</script>
+</body>
+</html>

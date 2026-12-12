@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Critters parade</title>
+<!--
+  Critter parade: the buddy of every player in chat walks along the bottom of the screen.
+  Streamlabs: Browser Source, URL https://elundef.github.io/Critterdex/parade.html, 1920 x 1080.
+  Hide/show it with the eye icon of the source. Needs Streamer.bot's WebSocket server and the
+  "Present Viewers" trigger on the Critters action (sends the list of viewers every minute).
+  URL options:  ?size=2.5 (sprite scale)  ?max=25 (most walkers)  ?stay=6 (minutes after leaving chat)
+                ?y=0 (px above the bottom edge)  ?names=0 (hide name tags)  ?ws=127.0.0.1:8080  ?test=1
+-->
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent;
+    font-family: "Segoe UI", system-ui, sans-serif; color: #fff; }
+  #ground { position: absolute; left: 0; right: 0; bottom: 0; height: 200px; }
+  .w { position: absolute; bottom: 0; display: flex; flex-direction: column; align-items: center; will-change: transform;
+    transition: opacity 1.2s; }
+  .w.enter { animation: enter .6s cubic-bezier(.2, 1.5, .4, 1); }
+  @keyframes enter { from { opacity: 0; transform: translateY(40px) scale(.4); } }
+  .w.gone { opacity: 0; }
+  .tag { font-size: 15px; font-weight: 800; padding: 2px 9px; border-radius: 10px; margin-bottom: 2px; white-space: nowrap;
+    background: rgba(30, 24, 52, .82); border: 2px solid rgba(143, 127, 216, .8); text-shadow: 0 1px 0 #1a1430; }
+  .tag.leg { border-color: #ffd166; color: #ffe9a8; box-shadow: 0 0 10px rgba(255, 209, 102, .6); }
+  .tag.shiny { border-color: #ffe27a; }
+  .body { position: relative; }
+  .hop { animation: hop .55s cubic-bezier(.3, 0, .4, 1) 2; }
+  @keyframes hop { 50% { transform: translateY(-34px); } }
+  .shadow { position: absolute; left: 15%; right: 15%; bottom: -3px; height: 7px; border-radius: 50%; background: rgba(0, 0, 0, .28); }
+
+  .spr { --s: 2.5; --row: 0; width: calc(32px * var(--s)); height: calc(32px * var(--s)); image-rendering: pixelated;
+    background-repeat: no-repeat; background-size: calc(256px * var(--s)) calc(32px * var(--s) * 12);
+    background-position-y: calc(-32px * var(--s) * var(--row)); animation: walk 1.76s steps(8) infinite; }
+  .crop.flip { transform: scaleX(-1); }
+  .crop .spr { margin-left: calc(-32px * var(--s) * var(--crop, 0)); }
+  @keyframes walk { from { background-position-x: 0; } to { background-position-x: calc(-256px * var(--s)); } }
+  .glow { filter: drop-shadow(0 0 3px var(--g)) drop-shadow(0 0 9px var(--g)); }
+  .spark { position: absolute; width: 6px; height: 6px; background: #fff6c8; border-radius: 50%;
+    box-shadow: 0 0 6px #ffe27a; animation: tw 1.6s ease-in-out infinite; }
+  @keyframes tw { 0%, 100% { opacity: 0; transform: scale(.3); } 50% { opacity: 1; transform: scale(1); } }
+</style>
+</head>
+<body>
+<div id="ground"></div>
+<script>
+const Q = new URLSearchParams(location.search);
+const ROWS = ["normal", "shiny", "fire", "water", "nature", "flower", "ice", "storm", "crystal", "light", "shadow", "cosmic"];
+const GLOW = { ice: "#9fdcff", fire: "#ff9a3c", shadow: "#8a5cc8", nature: "#9be07a", water: "#6fd0ff", storm: "#c8b8ff",
+               light: "#fff2b0", crystal: "#7ff0e4", cosmic: "#6f7fff", flower: "#ffd1e3" };
+const SIZE = parseFloat(Q.get("size")) || 2.5, MAX = parseInt(Q.get("max")) || 25;
+const STAY = (parseFloat(Q.get("stay")) || 6) * 60000, NAMES = Q.get("names") !== "0";
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const ground = document.getElementById("ground");
+ground.style.bottom = (parseInt(Q.get("y")) || 0) + "px";
+
+// sprites with scenery: show only the critter part (fraction of the frame from the left edge)
+const CROP = { gremlin: 0.36 };
+const walkers = new Map();     // user name (lower case) -> walker
+const rnd = (a, b) => a + Math.random() * (b - a);
+
+function look(w, d) {
+  const key = [d.species, d.element, d.shiny, d.nick, d.crown, d.user].join("|");
+  if (w.key === key) return;
+  w.key = key;
+  const v = d.element || (d.shiny ? "shiny" : "normal");
+  const g = GLOW[d.element] || (d.shiny ? "#ffe27a" : "");
+  const leg = d.rarity === "legendary", s = leg ? SIZE * 1.35 : SIZE;
+  const name = (d.crown ? "👑 " : "") + esc(d.user) + (d.nick ? ` · “${esc(d.nick)}”` : "");
+  let sparks = "";
+  if (d.shiny) for (let i = 0; i < 4; i++)
+    sparks += `<i class="spark" style="left:${10 + i * 22}%;top:${(i * 37) % 70}%;animation-delay:${i * .4}s"></i>`;
+  w.el.innerHTML = (NAMES ? `<div class="tag${leg ? " leg" : d.shiny ? " shiny" : ""}">${name}</div>` : "") +
+    `<div class="body"><div class="shadow"></div><div class="crop" style="${cropStyle(d.species, s)}"><div class="spr${g ? " glow" : ""}" style="--s:${s};--crop:${CROP[d.species] || 0};--row:${Math.max(0, ROWS.indexOf(v))};` +
+    `${g ? `--g:${g};` : ""}background-image:url('sprites/${encodeURIComponent(d.species)}.png')"></div></div>${sparks}</div>`;
+  w.spr = w.el.querySelector(".crop");          // turned around as a whole, so a cropped sprite stays cropped
+  w.body = w.el.querySelector(".body");
+  w.width = 32 * s * (1 - (CROP[d.species] || 0));
+}
+function cropStyle(species, s) {
+  const c = CROP[species];
+  return c ? `width:${(32 * s * (1 - c)).toFixed(1)}px;overflow:hidden` : "";
+}
+
+function upsert(d, hop) {
+  if (!d || !d.user || !d.species) return;
+  const id = d.user.toLowerCase();
+  let w = walkers.get(id);
+  if (!w) {
+    if (walkers.size >= MAX) return;
+    const el = document.createElement("div");
+    el.className = "w enter";
+    ground.appendChild(el);
+    w = { el, x: rnd(40, innerWidth - 140), dir: Math.random() < .5 ? -1 : 1, speed: rnd(22, 46), pause: rnd(0, 2) };
+    walkers.set(id, w);
+  }
+  w.seen = Date.now();
+  w.el.classList.remove("gone");
+  look(w, d);
+  if (hop && w.body) { w.body.classList.remove("hop"); void w.body.offsetWidth; w.body.classList.add("hop"); }
+}
+
+// ---------- movement ----------
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(.1, (now - last) / 1000); last = now;
+  for (const [id, w] of walkers) {
+    if (Date.now() - w.seen > STAY) {                       // left chat a while ago: fade out
+      if (!w.fading) { w.fading = true; w.el.classList.add("gone"); setTimeout(() => { w.el.remove(); walkers.delete(id); }, 1300); }
+      continue;
+    }
+    if (w.pause > 0) { w.pause -= dt; }
+    else {
+      w.x += w.dir * w.speed * dt;
+      const maxX = innerWidth - (w.width || 80) - 10;
+      if (w.x < 10) { w.x = 10; w.dir = 1; }
+      if (w.x > maxX) { w.x = maxX; w.dir = -1; }
+      if (Math.random() < dt * .25) w.pause = rnd(1.5, 5);              // stop and look around
+      else if (Math.random() < dt * .08) w.dir *= -1;                    // change their mind
+    }
+    w.el.style.transform = `translateX(${w.x.toFixed(1)}px)`;
+    if (w.spr) w.spr.classList.toggle("flip", w.dir < 0);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// ---------- events from the game ----------
+function handle(d) {
+  if (d.critters === "parade" && Array.isArray(d.list)) d.list.forEach(x => upsert(x, false));
+  else if (d.critters === "walker") upsert(d.walker, true);
+  else if (d.critters === "buddy") upsert({ user: d.user, species: d.species, element: d.element, shiny: d.shiny, nick: d.nick, rarity: d.rarity }, true);
+  else if (["found", "shiny", "legendary"].includes(d.critters)) {
+    const w = walkers.get((d.user || "").toLowerCase());
+    if (w && w.body) { w.body.classList.remove("hop"); void w.body.offsetWidth; w.body.classList.add("hop"); }
+  }
+}
+function connect() {
+  const ws = new WebSocket("ws://" + (Q.get("ws") || "127.0.0.1:8080") + "/");
+  ws.onopen = () => ws.send(JSON.stringify({ request: "Subscribe", id: "critters-parade", events: { General: ["Custom"] } }));
+  ws.onmessage = m => {
+    let d; try { d = JSON.parse(m.data); } catch { return; }
+    d = d && d.data && d.data.critters ? d.data : d;
+    if (d && d.critters) handle(d);
+  };
+  ws.onclose = () => setTimeout(connect, 3000);
+}
+connect();
+window.critterParade = handle;
+
+if (Q.get("test")) {
+  const demo = [
+    ["majus_nuss", "otter", "water"], ["lonosgames", "fox", "fire"], ["m4rlonvb", "red_panda", "", true], ["Elundef", "gremlin", "", false, "legendary", true],
+    ["FerrariKing9", "axolotl", "flower"], ["lucid", "penguin", "ice"], ["Kevin", "hedgehog", ""], ["Mia", "yeti", "ice", false, "legendary"],
+    ["Grinder", "cat", "shadow", true], ["Nova", "rabbit", "light"] ];
+  handle({ critters: "parade", list: demo.map(([user, species, element, shiny, rarity, crown]) =>
+    ({ user, species, element, shiny: !!shiny, rarity: rarity || "common", crown: !!crown, nick: user === "Kevin" ? "Spike" : "" })) });
+  setInterval(() => handle({ critters: "walker", walker: { user: "lonosgames", species: "fox", element: "fire", shiny: false } }), 9000);
+  setInterval(() => handle({ critters: "parade", list: [] }), 60000);
+  for (const w of walkers.values()) w.seen = Date.now() + 1e9;   // demo walkers never leave
+}
+</script>
+</body>
+</html>
