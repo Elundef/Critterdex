@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Critters overlay</title>
+<!--
+  On-screen catch animations for the Critters game.
+  Streamlabs: Sources + > Browser Source > URL https://elundef.github.io/Critterdex/overlay.html, 1920 x 1080.
+  Needs Streamer.bot's WebSocket server running (Servers/Clients > WebSocket Server, 127.0.0.1:8080, Auto Start).
+  URL options:  ?test=1  plays demo animations   ?found=0  only shinies + legendaries   ?ws=127.0.0.1:8080
+                ?corner=right  normal catches bottom right instead of bottom left
+-->
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent;
+    font-family: "Segoe UI", system-ui, sans-serif; color: #fff; }
+  .out { -webkit-text-stroke: 0; text-shadow: 0 3px 0 #1a1430, 2px 0 0 #1a1430, -2px 0 0 #1a1430, 0 -2px 0 #1a1430,
+    2px 2px 0 #1a1430, -2px 2px 0 #1a1430, 2px -2px 0 #1a1430, -2px -2px 0 #1a1430; }
+
+  /* sprite strip: 8 frames side by side, one row per variant (same atlases as the website) */
+  .spr { --s: 3; --row: 0; --rows: 12; width: calc(32px * var(--s)); height: calc(32px * var(--s)); image-rendering: pixelated;
+    background-repeat: no-repeat; background-size: calc(256px * var(--s)) calc(32px * var(--s) * var(--rows));
+    background-position-y: calc(-32px * var(--s) * var(--row)); animation: walk 1.76s steps(8) infinite; flex: none; }
+  @keyframes walk { from { background-position-x: 0; } to { background-position-x: calc(-256px * var(--s)); } }
+  .glow { filter: drop-shadow(0 0 4px var(--g)) drop-shadow(0 0 12px var(--g)); }
+
+  /* ---------- normal catch: small card sliding in at the bottom ---------- */
+  .toast { position: absolute; bottom: 40px; left: 40px; display: flex; align-items: center; gap: 14px;
+    padding: 10px 26px 10px 12px; border-radius: 18px; background: rgba(36, 30, 56, .92);
+    border: 3px solid var(--g, #8f7fd8); box-shadow: 0 0 24px rgba(0,0,0,.45), 0 0 18px var(--g, transparent);
+    animation: tin .5s cubic-bezier(.2, 1.4, .4, 1) both, tout .45s ease-in 4.1s both; }
+  .toast.right { left: auto; right: 40px; animation-name: tinr, tout; }
+  .toast .who { font-size: 22px; font-weight: 700; opacity: .85; }
+  .toast .what { font-size: 30px; font-weight: 900; }
+  @keyframes tin { from { transform: translateX(-130%); } to { transform: none; } }
+  @keyframes tinr { from { transform: translateX(130%); } to { transform: none; } }
+  @keyframes tout { to { transform: translateY(160%); opacity: 0; } }
+
+  /* ---------- shiny + legendary: big centre show ---------- */
+  .stage { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    animation: sout .6s ease-in var(--out) both; }
+  @keyframes sout { to { opacity: 0; transform: scale(.9); } }
+  .dim { position: absolute; inset: 0; background: radial-gradient(circle, rgba(20,12,40,.25) 0, rgba(10,6,24,.82) 70%);
+    animation: fade .6s both; }
+  @keyframes fade { from { opacity: 0; } }
+  .rays { position: absolute; width: 1500px; height: 1500px; left: 50%; top: 50%; margin: -750px 0 0 -750px;
+    background: repeating-conic-gradient(var(--c1) 0 7deg, transparent 7deg 18deg);
+    -webkit-mask: radial-gradient(circle, #000 0, transparent 62%); mask: radial-gradient(circle, #000 0, transparent 62%);
+    opacity: .3; animation: spin 14s linear infinite, fade 1s both; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .ring { position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%;
+    border: 10px solid var(--c1); animation: ring 1.1s ease-out both; }
+  .ring.r2 { animation-delay: .25s; border-color: #fff; }
+  @keyframes ring { from { transform: scale(.2); opacity: 1; } to { transform: scale(22); opacity: 0; } }
+  .hero { position: relative; animation: pop .8s cubic-bezier(.2, 1.6, .4, 1) .15s both, float 2.4s ease-in-out 1s infinite; }
+  @keyframes pop { from { transform: scale(0) rotate(-20deg); } to { transform: none; } }
+  @keyframes float { 50% { transform: translateY(-14px); } }
+  .title { position: relative; font-size: 96px; font-weight: 900; letter-spacing: 4px; margin-top: 10px; color: var(--c1);
+    animation: drop .6s cubic-bezier(.2, 1.5, .4, 1) .45s both; }
+  .title.leg { background: linear-gradient(90deg, #ffd166, #ff7ae0, #7fc4ff, #9be07a, #ffd166); background-size: 300% 100%;
+    -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none;
+    filter: drop-shadow(0 4px 0 #1a1430) drop-shadow(0 0 3px #1a1430);
+    animation: drop .6s cubic-bezier(.2, 1.5, .4, 1) .45s both, rainbow 3s linear infinite; }
+  @keyframes rainbow { to { background-position: 300% 0; } }
+  @keyframes drop { from { transform: translateY(-80px) scale(1.6); opacity: 0; } }
+  .sub { position: relative; font-size: 40px; font-weight: 900; margin-top: 4px; animation: fade .5s .8s both; }
+  .note { position: relative; font-size: 28px; font-weight: 700; opacity: .9; margin-top: 4px; animation: fade .5s 1.1s both; }
+  .shake { animation: shake .5s .15s both; }
+  @keyframes shake { 20%, 60% { transform: translate(-10px, 4px); } 40%, 80% { transform: translate(10px, -4px); } }
+
+  /* sparkles: 4-point pixel stars flying outward */
+  .sp { position: absolute; left: 50%; top: 46%; width: 14px; height: 14px; background: var(--c);
+    clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+    animation: fly var(--d) ease-out var(--del) infinite; opacity: 0; }
+  @keyframes fly { 0% { transform: translate(0, 0) scale(.3); opacity: 0; } 10% { opacity: 1; }
+    100% { transform: translate(var(--x), var(--y)) scale(1.6) rotate(180deg); opacity: 0; } }
+
+  /* ---------- gift: banner from the top ---------- */
+  .gift { position: absolute; top: 40px; left: 50%; display: flex; align-items: center; gap: 16px; padding: 12px 30px 12px 16px;
+    border-radius: 20px; background: rgba(36, 30, 56, .94); border: 3px solid #ff7ae0; box-shadow: 0 0 26px rgba(255,122,224,.5);
+    transform: translateX(-50%); animation: gin .6s cubic-bezier(.2, 1.4, .4, 1) both, gout .5s ease-in 4.4s both; }
+  .gift .big { font-size: 34px; font-weight: 900; } .gift .who { font-size: 24px; font-weight: 700; opacity: .9; }
+  @keyframes gin { from { transform: translate(-50%, -160%); } }
+  @keyframes gout { to { transform: translate(-50%, -160%); opacity: 0; } }
+
+  /* ---------- trade: two critters swap places ---------- */
+  .side { position: absolute; top: 50%; display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -50%); }
+  .side .who { font-size: 34px; font-weight: 900; margin-top: 8px; }
+  .side .nm { font-size: 24px; font-weight: 700; opacity: .9; }
+  .fly { animation: swapR 1.4s cubic-bezier(.6, 0, .3, 1) 1.4s both; }
+  .fly.l { animation-name: swapL; }
+  @keyframes swapR { 50% { transform: translate(calc(var(--dx) / 2), -140px) scale(1.2); } to { transform: translate(var(--dx), 0); } }
+  @keyframes swapL { 50% { transform: translate(calc(var(--dx) / 2), 140px) scale(1.2); } to { transform: translate(var(--dx), 0); } }
+  .flash { position: absolute; left: 50%; top: 50%; width: 300px; height: 300px; margin: -150px 0 0 -150px; border-radius: 50%;
+    background: radial-gradient(circle, #fff 0, #ffd166 30%, transparent 70%); animation: flash .6s ease-out 2.05s both; opacity: 0; }
+  @keyframes flash { 0% { opacity: 0; transform: scale(.2); } 30% { opacity: 1; } 100% { opacity: 0; transform: scale(2.4); } }
+
+  /* ---------- duel ---------- */
+  .hp { width: 260px; height: 22px; border-radius: 11px; background: #1a1430; border: 3px solid #fff; overflow: hidden; margin-bottom: 14px; }
+  .hp i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #9be07a, #ffd166); transition: width .4s; }
+  .fighter { transition: transform .25s, opacity .6s, filter .2s; }
+  .flip { transform: scaleX(-1); }
+  .hit { filter: brightness(3) drop-shadow(0 0 10px #fff); }
+  .spr.win { animation: walk 1.76s steps(8) infinite, jump .55s ease-in-out 4; }
+  @keyframes jump { 50% { transform: translateY(-40px); } }
+  .ko { opacity: .25; filter: grayscale(1); }
+  .vs { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 110px; font-weight: 900; color: #ff7a7a;
+    animation: drop .6s cubic-bezier(.2, 1.5, .4, 1) .3s both; }
+  .banner { position: absolute; left: 0; right: 0; top: 12%; text-align: center; font-size: 64px; font-weight: 900; }
+  .result { position: absolute; left: 0; right: 0; bottom: 14%; text-align: center; }
+  .duelres { position: absolute; left: 50%; top: 50%; width: 36vw; transform: translate(-50%, -50%); text-align: center; }
+  .duelres .note { font-size: 26px; }
+</style>
+</head>
+<body>
+<script>
+const Q = new URLSearchParams(location.search);
+const ROWS = ["normal", "shiny", "fire", "water", "nature", "flower", "ice", "storm", "crystal", "light", "shadow", "cosmic"];
+const GLOW = { ice: "#9fdcff", fire: "#ff9a3c", shadow: "#8a5cc8", nature: "#9be07a", water: "#6fd0ff", storm: "#c8b8ff",
+               light: "#fff2b0", crystal: "#7ff0e4", cosmic: "#6f7fff", flower: "#ffd1e3" };
+const TXT = {
+  en: { found: "{0} found", shiny: "SHINY!", legendary: "LEGENDARY!", tries: "after {0} tries · normally ~256",
+        legnote: "a legendary critter appeared!" },
+  de: { found: "{0} hat gefunden", shiny: "SHINY!", legendary: "LEGENDÄR!", tries: "nach {0} Versuchen · normal ~256",
+        legnote: "ein legendärer Critter ist erschienen!" } };
+const t = (lang, k, ...a) => (TXT[lang] || TXT.en)[k].replace(/\{(\d)\}/g, (_, i) => a[i]);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+function sprite(e, scale) {
+  const v = e.element || (e.shiny ? "shiny" : "normal");
+  const g = GLOW[e.element] || (e.shiny ? "#ffe27a" : "");
+  return `<div class="spr${g ? " glow" : ""}" style="--s:${scale};--row:${Math.max(0, ROWS.indexOf(v))};${g ? `--g:${g};` : ""}` +
+         `background-image:url('sprites/${encodeURIComponent(e.species)}.png')"></div>`;
+}
+function sparkles(n, colors) {
+  let h = "";
+  for (let i = 0; i < n; i++) {
+    const a = i / n * Math.PI * 2, r = 380 + (i * 97) % 260;
+    h += `<i class="sp" style="--c:${colors[i % colors.length]};--x:${Math.round(Math.cos(a) * r)}px;--y:${Math.round(Math.sin(a) * r)}px;` +
+         `--d:${(1.6 + (i % 5) * .25).toFixed(2)}s;--del:${(i % 7) * .22}s"></i>`;
+  }
+  return h;
+}
+
+// ---------- queue: one show at a time ----------
+const queue = [];
+let busy = false;
+function push(e) { if (e.critters === "found" && Q.get("found") === "0") return; queue.push(e); next(); }
+const T2 = { en: { gift: "{0} gifted {1}", trade: "TRADE!", duel: "DUEL!", wins: "{0} wins!", adv: "💥 element advantage" },
+             de: { gift: "{0} schenkt {1}", trade: "TAUSCH!", duel: "DUELL!", wins: "{0} gewinnt!", adv: "💥 Elementvorteil" } };
+const t2 = (lang, k, ...a) => (T2[lang] || T2.en)[k].replace(/\{(\d)\}/g, (_, i) => a[i]);
+const label = c => esc(c.name) + (c.nick ? ` “${esc(c.nick)}”` : "");
+
+function showGift(e, el) {
+  el.className = "gift";
+  el.innerHTML = `${sprite(e.critter, 3)}<div><div class="who out">🎁 ${esc(t2(e.lang, "gift", e.from, e.to))}</div>
+    <div class="big out">${label(e.critter)}</div></div>`;
+  return 5000;
+}
+function showTrade(e, el) {
+  el.className = "stage";
+  el.style.cssText = "--c1:#7fc4ff;--out:6.4s";
+  // a's critter flies to b's side and the other way round; names stay where the players are
+  el.innerHTML = `<div class="dim" style="opacity:.55"></div><div class="rays" style="opacity:.18"></div>
+    <div class="banner out" style="color:#7fc4ff">🔄 ${t2(e.lang, "trade")}</div>
+    <div class="side" style="left:28%"><div class="fly" style="--dx:44vw">${sprite(e.ca, 6)}</div><div class="who out">${esc(e.a)}</div></div>
+    <div class="side" style="left:72%"><div class="fly l" style="--dx:-44vw">${sprite(e.cb, 6)}</div><div class="who out">${esc(e.b)}</div></div>
+    <div class="flash"></div>
+    <div class="result"><div class="sub out" style="animation-delay:3s">${esc(e.a)} ⟵ ${label(e.cb)}</div>
+      <div class="sub out" style="animation-delay:3.2s">${esc(e.b)} ⟵ ${label(e.ca)}</div></div>`;
+  return 7000;
+}
+function showDuel(e, el) {
+  const rounds = e.rounds || [], step = 1300, start = 1800;
+  el.className = "stage";
+  const end = start + rounds.length * step;
+  el.style.cssText = `--c1:#ff7a7a;--out:${(end + 3800 - 600) / 1000}s`;
+  el.innerHTML = `<div class="dim" style="opacity:.7"></div>
+    <div class="banner out" style="color:#ff7a7a">⚔️ ${t2(e.lang, "duel")}</div>
+    <div class="side" style="left:27%"><div class="hp"><i id="hpa"></i></div><div class="fighter" id="fa">${sprite(e.fa, 7)}</div>
+      <div class="who out">${esc(e.a)}</div><div class="nm out">${label(e.fa)}</div></div>
+    <div class="side" style="left:73%"><div class="hp"><i id="hpb"></i></div><div class="fighter flip" id="fb">${sprite(e.fb, 7)}</div>
+      <div class="who out">${esc(e.b)}</div><div class="nm out">${label(e.fb)}</div></div>
+    <div class="vs out" id="vs">VS</div><div class="duelres" id="res"></div>`;
+  const $$ = id => el.querySelector("#" + id);
+  const hp = { a: 100, b: 100 };
+  rounds.forEach((r, i) => setTimeout(() => {
+    const att = $$("f" + r), def = $$(r === "a" ? "fb" : "fa"), other = r === "a" ? "b" : "a";
+    att.style.transform = (r === "b" ? "scaleX(-1) " : "") + `translateX(${r === "a" ? 90 : 90}px)`;
+    setTimeout(() => { att.style.transform = r === "b" ? "scaleX(-1)" : ""; def.classList.add("hit");
+      hp[other] -= 50; $$("hp" + other).style.width = Math.max(0, hp[other]) + "%"; }, 220);
+    setTimeout(() => def.classList.remove("hit"), 480);
+  }, start + i * step));
+  setTimeout(() => {
+    const w = e.winner, l = w === "a" ? "b" : "a";
+    $$("f" + l).classList.add("ko");
+    $$("vs").remove();
+    $$("f" + w).firstElementChild.classList.add("win");
+    $$("res").innerHTML = `<div class="title out" style="font-size:64px;color:#ffd166">${esc(t2(e.lang, "wins", w === "a" ? e.a : e.b))}</div>
+      <div class="note out">${e.adv === w ? t2(e.lang, "adv") + " · " : ""}${esc(e.prize || "")}</div>`;
+  }, end + 200);
+  return end + 3800;
+}
+function next() {
+  if (busy || !queue.length) return;
+  busy = true;
+  const e = queue.shift(), lang = e.lang || "en";
+  const el = document.createElement("div");
+  let ms;
+  if (e.critters === "gift") ms = showGift(e, el);
+  else if (e.critters === "trade") ms = showTrade(e, el);
+  else if (e.critters === "duel") ms = showDuel(e, el);
+  else if (e.critters === "legendary") {
+    ms = 9500;
+    el.className = "stage shake";
+    el.style.cssText = `--c1:${e.shiny ? "#ffd166" : "#ffe9a8"};--out:${(ms - 600) / 1000}s`;
+    el.innerHTML = `<div class="dim"></div><div class="rays"></div><div class="ring"></div><div class="ring r2"></div>
+      ${sparkles(28, ["#ffd166", "#ff7ae0", "#7fc4ff", "#9be07a", "#ffffff"])}
+      <div class="hero">${sprite(e, 9)}</div>
+      <div class="title leg">🐉 ${t(lang, "legendary")}</div>
+      <div class="sub out">${esc(e.user)} · ${esc(e.name)}</div>
+      <div class="note out">${e.shiny ? "✨ " + t(lang, "tries", e.tries) : t(lang, "legnote")}</div>`;
+  } else if (e.critters === "shiny") {
+    ms = 7500;
+    el.className = "stage";
+    el.style.cssText = `--c1:#ffd166;--out:${(ms - 600) / 1000}s`;
+    el.innerHTML = `<div class="dim" style="opacity:.6"></div><div class="rays"></div><div class="ring"></div><div class="ring r2"></div>
+      ${sparkles(22, ["#ffd166", "#fff2b0", "#ffffff"])}
+      <div class="hero">${sprite(e, 7)}</div>
+      <div class="title out">✨ ${t(lang, "shiny")} ✨</div>
+      <div class="sub out">${esc(e.user)} · ${esc(e.name)}</div>
+      <div class="note out">${e.tries ? t(lang, "tries", e.tries) : ""}</div>`;
+  } else {
+    ms = 4700;
+    const g = GLOW[e.element];
+    el.className = "toast" + (Q.get("corner") === "right" ? " right" : "");
+    if (g) el.style.setProperty("--g", g);
+    el.innerHTML = `${sprite(e, e.rarity === "legendary" ? 3 : 3)}
+      <div><div class="who out">${esc(t(lang, "found", e.user))}</div><div class="what out">${esc(e.name)}</div></div>`;
+  }
+  document.body.appendChild(el);
+  setTimeout(() => { el.remove(); busy = false; next(); }, ms);
+}
+window.critterShow = push;
+
+// ---------- Streamer.bot WebSocket server ----------
+function connect() {
+  const ws = new WebSocket("ws://" + (Q.get("ws") || "127.0.0.1:8080") + "/");
+  ws.onopen = () => ws.send(JSON.stringify({ request: "Subscribe", id: "critters", events: { General: ["Custom"] } }));
+  ws.onmessage = m => {
+    let d; try { d = JSON.parse(m.data); } catch { return; }
+    d = d && d.data && d.data.critters ? d.data : d;          // custom broadcasts may arrive wrapped in an event
+    if (d && ["found", "shiny", "legendary", "gift", "trade", "duel"].includes(d.critters)) push(d);
+  };
+  ws.onclose = () => setTimeout(connect, 3000);              // Streamer.bot not started yet: keep trying
+}
+connect();
+
+if (Q.get("test")) {
+  const demo = [
+    { critters: "found", user: "majus_nuss", species: "cat", element: "", shiny: false, name: "Cat", lang: "en" },
+    { critters: "found", user: "lonosgames", species: "fox", element: "fire", shiny: false, name: "🔥 Fire Fox", lang: "en" },
+    { critters: "shiny", user: "m4rlonvb", species: "otter", element: "", shiny: true, name: "✨ Otter", tries: 4, lang: "en" },
+    { critters: "legendary", user: "Elundef", species: "dragon", element: "", shiny: false, name: "Baby Dragon", lang: "en" } ];
+  let i = 0;
+  const loop = () => { push(demo[i++ % demo.length]); setTimeout(loop, i % demo.length === 0 ? 12000 : 5200); };
+  loop();
+}
+</script>
+</body>
+</html>
