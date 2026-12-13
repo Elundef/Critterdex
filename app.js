@@ -101,7 +101,8 @@ function sprite(species, variant = "normal", { scale = 3, shiny = false, unknown
   }
   return `<div class="${cls}${fxCls}" style="--s:${scale};--row:${row};--rows:${META.sprite_rows.length};${glow ? `--g:${glow};` : ""}background-image:url('sprites/${species}.png')">${fx}</div>`;
 }
-let CROWN = new Set();
+let CROWN = new Set(), HID = new Set();        // HID: players who left the leaderboards with !critterhide
+const vis = name => !HID.has(name);
 const crowned = n => (CROWN.has(n) ? "👑 " : "") + n;
 const variantOf = c => c.element || (c.shiny ? "shiny" : "normal");
 // !look in chat: the version a player picked for a species ("normal", "shiny" or an element)
@@ -153,6 +154,7 @@ async function load() {
       .filter(d => SPECIES[d.mine.species] && SPECIES[d.theirs.species]);
   });
   CROWN = new Set(DATA.players.filter(p => p.crown).map(p => p.name));
+  HID = new Set(DATA.players.filter(p => p.hidden).map(p => p.name));
   $("#players").innerHTML = DATA.players.map(p => `<option value="${esc(p.name)}">`).join("");
   route();
 }
@@ -166,8 +168,12 @@ function header() {
   document.querySelector('[data-nav][href="#perks"]').textContent = "🎁 " + t("perks");
   document.querySelector('[data-nav][href="#duels"]').textContent = "⚔️ " + t("duelsTab");
   document.querySelector('[data-nav][href="#rare"]').textContent = "🍀 " + t("rareTab");
+  const habNav = document.querySelector('[data-nav][href="#habitats"]');
+  if (habNav) habNav.textContent = "🗺️ " + L("Habitats", "Lebensräume");
+  const howNav = document.querySelector('[data-nav][href="#howto"]');
+  if (howNav) howNav.textContent = "❓ " + L("How to play", "So geht's");
   const h = META.habitats[DATA.habitat];
-  $("#habitat").innerHTML = h ? `${t("now")} <b>${h.icon} ${esc(nm(h))}</b>` : "";
+  $("#habitat").innerHTML = h ? `<a href="#habitats">${t("now")} <b>${h.icon} ${esc(nm(h))}</b></a>` : "";
   $("#updated").textContent = DATA.updated ? t("updated", new Date(DATA.updated).toLocaleString(LANG)) : "";
 }
 
@@ -175,50 +181,101 @@ function route() {
   header();
   const m = location.hash.match(/^#player=(.+)$/);
   closePop();
-  const tab = ["#stats", "#perks", "#duels", "#rare"].includes(location.hash) ? location.hash : m ? "-" : "#";
+  if (location.hash === "#odds") history.replaceState(null, "", "#habitats");
+  const tab = ["#stats", "#perks", "#duels", "#rare", "#habitats", "#howto"].includes(location.hash) ? location.hash : m ? "-" : "#";
   if (m) showPlayer(decodeURIComponent(m[1])); else if (tab === "#stats") showStats(); else if (tab === "#perks") showPerks();
-  else if (tab === "#duels") showDuels(); else if (tab === "#rare") showRare(); else showHome();
+  else if (tab === "#duels") showDuels(); else if (tab === "#rare") showRare(); else if (tab === "#habitats") showHabitats(); else if (tab === "#howto") showHowto(); else showHome();
   document.querySelectorAll("[data-nav]").forEach(a => a.classList.toggle("on", a.getAttribute("href") === tab));
   window.scrollTo(0, 0);
 }
 
 // chat commands, same as !critterhelp
-const CMDS = [
-  ["!explore", "find critters in the current habitat (every 5 minutes)", "Critter im aktuellen Lebensraum finden (alle 5 Minuten)"],
-  ["!critterdex", "your collection in chat, with a link to your page here", "deine Sammlung im Chat, mit Link zu deiner Seite hier"],
-  ["!critterdex @name", "someone else's collection", "die Sammlung von jemand anderem"],
-  ["!critters 2", "list your critters (page 2, 3 …)", "deine Critter auflisten (Seite 2, 3 …)"],
-  ["!critter #12", "details of one critter by its number", "Details zu einem Critter über seine Nummer"],
-  ["!habitat", "where we are now and when it changes", "wo wir gerade sind und wann es wechselt"],
-  ["!buddy #12", "pick your buddy: it gives a perk from its element, legendaries an extra one of their own", "Buddy wählen: er gibt einen Bonus seines Elements, Legendäre zusätzlich einen eigenen"],
-  ["!perks", "what every element and legendary buddy gives you (!perks legendary, !perks yeti)", "was dir jedes Element und jeder legendäre Buddy bringt (!perks legendär, !perks yeti)"],
-  ["!name #12 Fluffy", "give one of your critters a name", "einem deiner Critter einen Namen geben"],
-  ["!look cat fire", "pick which version of a critter your Critterdex here shows (!look #12, !look cat auto)", "wählen, welche Version eines Critters dein Critterdex hier zeigt (!aussehen katze feuer, !aussehen #12)"],
-  ["!give @name #12", "gift a critter (then !confirm)", "einen Critter verschenken (dann !confirm)"],
-  ["!trade @name #12 #5", "offer your #12 for their #5 (they !accept)", "dein #12 gegen sein #5 anbieten (!accept zum Annehmen)"],
-  ["!duel @name", "buddies fight: friendly, for Stardust (!duel @name 50) or for critters (!duel @name #12 #5)", "Buddys kämpfen: freundlich, um Sternenstaub (!duel @Name 50) oder um Critter (!duel @Name #12 #5)"],
-  ["!accept / !decline", "answer a trade or duel (rare ones: !accept shiny)", "Tausch oder Duell beantworten (seltene: !accept shiny)"],
-  ["!skills", "your skill tree and Stardust", "dein Skilltree und Sternenstaub"],
-  ["🍓 Channel points", "Strawberry shop: explore now, Stardust, element lure, rare bait, change the habitat, Starfall", "Erdbeer-Shop: sofort erkunden, Sternenstaub, Element-Köder, Lockfutter, Lebensraum wechseln, Sternenfall"],
-  ["!learn quick", "spend Stardust on the next skill level", "Sternenstaub für die nächste Skill-Stufe ausgeben"],
-  ["!critterslanguage DE", "the bot answers you in German (EN = English)", "der Bot antwortet dir auf Deutsch (EN = Englisch)"],
-  ["!website", "the link to this page and to your own page", "der Link zu dieser Seite und zu deiner eigenen Seite"],
-  ["!critterhelp", "all commands in chat", "alle Befehle im Chat"],
-  ["!critterdelete", "delete all your Critters data for good, also here on the website (asks first and gives you a code to type)", "alle deine Critters-Daten endgültig löschen, auch hier auf der Webseite (fragt vorher und gibt dir einen Code zum Eintippen)"]];
+const CMD_GROUPS = [
+  ["🧭", "Explore & collect", "Erkunden & sammeln", [
+    ["!explore", "find critters in the current habitat (every 5 minutes, short: !e)", "Critter im aktuellen Lebensraum finden (alle 5 Minuten, kurz: !e)"],
+    ["!habitat", "where we are now and when it changes", "wo wir gerade sind und wann es wechselt"],
+    ["!critterdex", "your collection in chat (!critterdex @name for someone else's)", "deine Sammlung im Chat (!critterdex @name für die von jemand anderem)"],
+    ["!critters 2", "list your critters (page 2, 3 …)", "deine Critter auflisten (Seite 2, 3 …)"],
+    ["!critter #12", "details of one critter by its number", "Details zu einem Critter über seine Nummer"],
+    ["!show #12", "show one of your critters big on stream", "einen deiner Critter groß im Stream zeigen"]]],
+  ["🐾", "Your critters", "Deine Critter", [
+    ["!buddy #12", "pick your buddy: it gives a perk from its element, legendaries an extra one of their own", "Buddy wählen: er gibt einen Bonus seines Elements, Legendäre zusätzlich einen eigenen"],
+    ["!perks", "what every element and legendary buddy gives (!perks legendary, !perks yeti)", "was jedes Element und jeder legendäre Buddy bringt (!perks legendär, !perks yeti)"],
+    ["!name #12 Fluffy", "give one of your critters a name", "einem deiner Critter einen Namen geben"],
+    ["!look cat fire", "pick which version of a critter your Critterdex here shows (!look #12, !look cat auto)", "wählen, welche Version eines Critters dein Critterdex hier zeigt (!aussehen katze feuer, !aussehen #12)"]]],
+  ["🤝", "With others", "Mit anderen", [
+    ["!give @name #12", "gift a critter (then !confirm)", "einen Critter verschenken (dann !confirm)"],
+    ["!trade @name #12 #5", "offer your #12 for their #5", "dein #12 gegen sein #5 anbieten"],
+    ["!duel @name", "buddies fight: friendly, for Stardust (!duel @name 50) or for critters (!duel @name #12 #5)", "Buddys kämpfen: freundlich, um Sternenstaub (!duel @Name 50) oder um Critter (!duel @Name #12 #5)"],
+    ["!accept / !decline", "answer a trade or duel (rare ones: !accept shiny)", "Tausch oder Duell beantworten (seltene: !accept shiny)"]]],
+  ["⭐", "Grow stronger", "Stärker werden", [
+    ["!skills", "your skill tree and Stardust", "dein Skilltree und Sternenstaub"],
+    ["!learn quick", "spend Stardust on the next skill level", "Sternenstaub für die nächste Skill-Stufe ausgeben"]]],
+  ["⚙️", "Settings & more", "Einstellungen & mehr", [
+    ["!critterslanguage DE", "the game answers you in German (EN = English)", "das Spiel antwortet dir auf Deutsch (EN = Englisch)"],
+    ["!website", "the link to this site and to your own page", "der Link zu dieser Seite und zu deiner eigenen Seite"],
+    ["!critterhide", "leave the leaderboards and rankings here (your profile stays); again to come back", "aus den Bestenlisten und Ranglisten hier verschwinden (dein Profil bleibt); nochmal, um zurückzukommen"],
+    ["!critterhelp", "all commands in chat", "alle Befehle im Chat"],
+    ["!critterdelete", "delete all your Critters data for good, also here (asks first and gives you a code to type)", "alle deine Critters-Daten endgültig löschen, auch hier (fragt vorher und gibt dir einen Code zum Eintippen)"]]]];
+const SHOP = [
+  ["explore", 500, "explore right now, no waiting", "sofort erkunden, ohne Warten"],
+  ["stardust", 750, "+50 Stardust", "+50 Sternenstaub"],
+  ["bait", 1000, "rare critters twice as likely for your next 3 explores", "seltene Critter doppelt so wahrscheinlich für deine nächsten 3 Erkundungen"],
+  ["lure", 1500, "pick an element: half your critters get it for 3 explores", "Element wählen: die Hälfte deiner Critter bekommt es für 3 Erkundungen"],
+  ["charm", 3000, "shiny chance ×1.5 for 15 minutes", "Shiny-Chance ×1,5 für 15 Minuten"],
+  ["habitat", 3500, "switch the habitat for everyone", "den Lebensraum für alle wechseln"],
+  ["starfall", 15000, "open Starfall Peak: every critter, cosmic ones, the Star Whale", "den Sternenfall-Gipfel öffnen: jeder Critter, kosmische, der Sternenwal"]];
+let SEEN_HOWTO = false;
+try { SEEN_HOWTO = localStorage.getItem("critters.howto") === "1"; } catch { /* private mode */ }
+function markHowto() { SEEN_HOWTO = true; try { localStorage.setItem("critters.howto", "1"); } catch { /* ignore */ } }
+
+function showHowto() {
+  markHowto();
+  const parade = ["fox", "cat", "axolotl", "chick", "penguin", "spider"].filter(s => SPECIES[s])
+    .map((s, i) => sprite(s, ["normal", "flower", "normal", "light", "ice", "cosmic"][i], { scale: 2 })).join("");
+  const nEl = Object.keys(META.elements).length;
+  const groups = CMD_GROUPS.map(([icon, en, de, list]) => `<div class="board cmdgroup"><h3>${icon} ${L(en, de)}</h3><ul class="cmds">${
+    list.map(([c, e, d]) => `<li><code>${esc(LANG === "de" ? c.replace("!look cat fire", "!aussehen katze feuer") : c)}</code><span>${esc(L(e, d))}</span></li>`).join("")}</ul></div>`).join("");
+  const shop = SHOP.map(([k, n, e, d]) => `<li><b>${esc(TXT[LANG].items[k] || k)}</b><span>${esc(L(e, d))}</span><em>🍓 ${fmt(n)}</em></li>`).join("");
+  const steps = [
+    [L("Type <code>!explore</code> in chat.", "Tippe <code>!explore</code> in den Chat."), L("You find a critter from the current habitat. Your very first explore of a stream finds two.", "Du findest einen Critter aus dem aktuellen Lebensraum. Die erste Erkundung eines Streams findet zwei.")],
+    [L("Wait 5 minutes, explore again.", "5 Minuten warten, wieder erkunden."), L("Every 45 minutes the habitat changes and other critters live there.", "Alle 45 Minuten wechselt der Lebensraum, und dort leben andere Critter.")],
+    [L("Pick a buddy with <code>!buddy #1</code>.", "Wähle einen Buddy mit <code>!buddy #1</code>."), L("Your buddy's element gives you a perk, for example a shorter wait.", "Das Element deines Buddys gibt dir einen Bonus, zum Beispiel kürzere Wartezeit.")],
+    [L("Collect Stardust, then <code>!learn</code>.", "Sammle Sternenstaub, dann <code>!learn</code>."), L("Every explore gives Stardust. Spend it on skills in your skill tree.", "Jede Erkundung gibt Sternenstaub. Gib ihn für Skills in deinem Skilltree aus.")],
+    [L("Look yourself up here.", "Such dich hier."), L("Type your name in the search at the top to see your Critterdex, every find and your stats.", "Gib oben in der Suche deinen Namen ein und sieh dein Critterdex, jeden Fund und deine Statistik.")]];
+  $("#app").innerHTML = `
+    <section class="hero"><div><h1>🐾 ${L("What is Critters?", "Was ist Critters?")}</h1>
+      <p>${L(`A collecting game you play in Twitch chat at <a href="https://twitch.tv/elundef" target="_blank" rel="noopener">twitch.tv/elundef</a>. Type <code>!explore</code> and you find a little pixel critter. There are ${ORDER.length} of them, and each can come with one of ${nEl} elements or as a rare ✨ shiny.`,
+        `Ein Sammelspiel, das du im Twitch-Chat auf <a href="https://twitch.tv/elundef" target="_blank" rel="noopener">twitch.tv/elundef</a> spielst. Tippe <code>!explore</code> und du findest einen kleinen Pixel-Critter. Es gibt ${ORDER.length} davon, und jeder kann eines von ${nEl} Elementen haben oder als seltenes ✨ Shiny kommen.`)}</p>
+      <p>${L("Where you are decides what you find: the habitat changes every 45 minutes. Fill your Critterdex, pick a buddy, grow your skill tree, and trade or duel with the others in chat. It's free: you only need chat. Strawberries 🍓 (channel points) buy extras.",
+        "Wo ihr gerade seid, entscheidet, was du findest: der Lebensraum wechselt alle 45 Minuten. Füll dein Critterdex, wähl einen Buddy, bau deinen Skilltree aus und tausch oder kämpf mit den anderen im Chat. Kostenlos: du brauchst nur den Chat. Erdbeeren 🍓 (Kanalpunkte) kaufen Extras.")}</p></div>
+      <div class="parade">${parade}</div></section>
+    <h2>🚀 ${L("Your first 5 minutes", "Deine ersten 5 Minuten")}</h2>
+    <ol class="steps">${steps.map(([a, b]) => `<li><b>${a}</b><span>${b}</span></li>`).join("")}</ol>
+    <h2>💬 ${L("Commands", "Befehle")} <small>${L("type them in Twitch chat", "im Twitch-Chat tippen")}</small></h2>
+    <div class="cmdgrid">${groups}</div>
+    <h2>🍓 ${L("Strawberry shop", "Erdbeer-Shop")} <small>${L("channel point rewards", "Kanalpunkte-Belohnungen")}</small></h2>
+    <div class="board"><ul class="shop">${shop}</ul></div>
+    <h2>📌 ${L("Good to know", "Gut zu wissen")}</h2>
+    <div class="board"><ul class="facts">
+      <li>✨ ${L("1 in 256 critters is shiny, for every critter alike.", "1 von 256 Crittern ist shiny, für jeden Critter gleich.")}</li>
+      <li>👑 ${L("Each habitat has its own legendary, 1 in 128 per critter found there.", "Jeder Lebensraum hat seinen eigenen Legendären, 1 zu 128 pro Critter dort.")} <a href="#habitats">${L("All chances →", "Alle Chancen →")}</a></li>
+      <li>★ ${L(`Find the same critter ${STAR_AT[0]}, ${STAR_AT[1]} and ${STAR_AT[2]} times for stars: they make it stronger in duels.`, `Finde denselben Critter ${STAR_AT[0]}-, ${STAR_AT[1]}- und ${STAR_AT[2]}-mal für Sterne: sie machen ihn in Duellen stärker.`)} <a href="#duels">${L("Duels →", "Duelle →")}</a></li>
+      <li>🎁 ${L("Every element gives its buddy a perk, legendaries a special one.", "Jedes Element gibt seinem Buddy einen Bonus, Legendäre einen besonderen.")} <a href="#perks">${L("Perks →", "Boni →")}</a></li>
+    </ul></div>`;
+}
 
 function showHome() {
   const P = DATA.players;
-  const top = (key, fmt) => P.filter(p => key(p) > 0).sort((a, b) => key(b) - key(a)).slice(0, 10)
+  const top = (key, fmt) => P.filter(p => !p.hidden && key(p) > 0).sort((a, b) => key(b) - key(a)).slice(0, 10)
     .map(p => `<li><a href="#player=${encodeURIComponent(p.name)}">${esc(p.name)}</a><b>${fmt(p)}</b></li>`).join("")
     || `<li class="empty">${t("none")}</li>`;
   const parade = ["fox", "cat", "axolotl", "chick", "penguin", "spider"].filter(s => SPECIES[s])
     .map((s, i) => sprite(s, ["normal", "flower", "normal", "light", "ice", "cosmic"][i], { scale: 2 })).join("");
-  const cmds = CMDS.map(([c, en, de]) => `<li><code>${c}</code><span>${LANG === "de" ? de : en}</span></li>`).join("");
   $("#app").innerHTML = `
+    ${SEEN_HOWTO ? "" : `<div class="newbar"><a href="#howto">🐾 <b>${L("New here?", "Neu hier?")}</b> ${L("What Critters is and how to play →", "Was Critters ist und wie man spielt →")}</a><button class="newbar-x" aria-label="close">✕</button></div>`}
     <section class="hero"><div><h1>🐾 Critterdex</h1><p>${t("tagline", ORDER.length)}</p>
       <p style="margin-top:8px">${P.length} ${t("players")}</p></div><div class="parade">${parade}</div></section>
-    <section class="board howto"><h3>🎮 ${t("howto")}</h3><ul class="cmds">${cmds}</ul>
-      <p class="hint">${t("howtoNote")}</p></section>
     <h2>🏆</h2>
     <div class="boards">
       <div class="board"><h3>📖 ${t("species")}</h3><ol>${top(p => p.speciesSet.size * 1e6 + p.list.length, p => p.speciesSet.size + "/" + ORDER.length)}</ol></div>
@@ -226,6 +283,8 @@ function showHome() {
       <div class="board"><h3>✨ ${t("dust")}</h3><ol>${top(p => p.stardust, p => p.stardust.toLocaleString(LANG))}</ol></div>
       ${P.some(p => berries(p) > 0) ? `<div class="board"><h3>🍓 ${t("mostBerries")}</h3><ol>${top(berries, p => "🍓 " + fmt(berries(p)))}</ol></div>` : ""}
     </div>`;
+  const nx = $("#app").querySelector(".newbar-x");
+  if (nx) nx.onclick = () => { markHowto(); nx.parentElement.remove(); };
 }
 
 let FILTER = "all", SHOWN = 120;
@@ -238,7 +297,7 @@ function showPlayer(name) {
     const have = g.members.filter(s => p.speciesSet.has(s)).length;
     const tiles = g.members.map(s => {
       const mine = p.list.filter(c => c.species === s);
-      if (!mine.length) return `<div class="tile">${sprite(s, "normal", { unknown: true })}<div class="nm">${t("unknown")}</div><div class="sub">&nbsp;</div><div class="stars"></div></div>`;
+      if (!mine.length) return `<button class="tile unk" data-species="${s}">${sprite(s, "normal", { unknown: true })}<div class="nm">${t("unknown")}</div><div class="sub">&nbsp;</div><div class="stars"></div></button>`;
       const els = new Set(mine.map(c => c.element).filter(Boolean));
       const hasShiny = mine.some(c => c.shiny);
       const stars = STAR_AT.filter(n => mine.length >= n).length;
@@ -263,6 +322,7 @@ function showPlayer(name) {
       <div><h1>${esc(crowned(p.name))}</h1>
         <div class="buddy-note">${buddy ? `🐾 ${t("buddy")}: ${buddy.nick ? `<b>“${esc(buddy.nick)}”</b> · ` : ""}${esc(critterName(buddy))} (#${buddy.num})` : t("nobuddy")}</div>
         ${buddy ? `<div class="buddy-perk">${buddyPerk(buddy)}</div>` : ""}
+        ${p.hidden ? `<div class="hidden-note">🙈 ${esc(L("not on the leaderboards", "nicht in den Bestenlisten"))}</div>` : ""}
         <div class="stats">
           <div class="stat"><b>${p.speciesSet.size}/${ORDER.length}</b><span>${t("dex")}</span><div class="bar"><i style="width:${pct}%"></i></div></div>
           <div class="stat"><b>${p.list.length.toLocaleString(LANG)}</b><span>${t("caught")}</span></div>
@@ -316,6 +376,7 @@ function openPop(btn, p) {
   closePop();
   if (again) return;                                       // second click on the same tile closes it
   const s = btn.dataset.species, sp = SPECIES[s], mine = p.list.filter(c => c.species === s);
+  if (!mine.length) return openUnknownPop(btn, s);
   const kinds = {};
   mine.forEach(c => { const k = (c.shiny ? "1" : "0") + "|" + c.element; (kinds[k] = kinds[k] || []).push(c); });
   const elOrder = ["", ...Object.keys(META.elements)];
@@ -335,6 +396,7 @@ function openPop(btn, p) {
   el.innerHTML = `<div class="pop-big"><div class="pop-stage"></div>
       <div class="pop-name"><b>${esc(nm(sp.name))}</b><small class="pop-kind"></small></div>
       <div class="pop-meta">${rarityLabel(sp.rarity)}${habs ? " · " + habs : ""}</div>
+      ${oddsBlock(s)}
       <button class="pop-zoom">⤢ ${t("enlarge")}</button></div>
     <div class="pop-side"><div class="pop-h"><small>×${mine.length} · ${t("kinds", list.length)}</small>
       <button class="pop-x" aria-label="close">✕</button></div>
@@ -364,6 +426,97 @@ function openPop(btn, p) {
   const r = el.getBoundingClientRect();
   if (r.bottom > window.innerHeight) window.scrollBy({ top: r.bottom - window.innerHeight + 16, behavior: "smooth" });
 }
+// ---------- find chances (same rules as RollSpecies in the game) ----------
+const RW = { common: 60, uncommon: 30, rare: 18 };
+let HABODDS = null;
+function habOdds(h) {                                    // species -> chance per critter found in habitat h
+  if (!HABODDS) HABODDS = {};
+  if (HABODDS[h]) return HABODDS[h];
+  const mem = ORDER.filter(s => (SPECIES[s].habitats || []).includes(h));
+  const leg = mem.filter(s => SPECIES[s].rarity === "legendary"), norm = mem.filter(s => SPECIES[s].rarity !== "legendary");
+  const pl = leg.length ? (h === "starfall_peak" ? 3 : 2) / 256 : 0;          // legendary roll first
+  const tot = norm.reduce((a, s) => a + RW[SPECIES[s].rarity], 0), out = {};
+  norm.forEach(s => out[s] = (1 - pl) * RW[SPECIES[s].rarity] / tot);
+  const whale = h === "starfall_peak" && leg.includes("star_whale");
+  leg.forEach(s => out[s] = (whale ? pl / 2 : pl) / leg.length + (whale && s === "star_whale" ? pl / 2 : 0));
+  return HABODDS[h] = out;
+}
+function oddsList(s) {
+  return (SPECIES[s].habitats || []).filter(h => META.habitats[h]).map(h => [h, habOdds(h)[s] || 0]).filter(([, q]) => q).sort((a, b) => b[1] - a[1]);
+}
+function oddsBlock(s) {
+  const now = DATA.habitat, l = oddsList(s);
+  if (!l.length) return "";
+  return `<div class="pop-odds"><small>🎲 ${esc(L("chance per critter found", "Chance pro gefundenem Critter"))}</small><ul>${l.map(([h, q]) =>
+    `<li class="${h === now ? "now" : ""}"><span>${META.habitats[h].icon} ${esc(nm(META.habitats[h]))}${h === now ? ` <em>${esc(L("now", "jetzt"))}</em>` : ""}</span><b>${t("oneIn", oneIn(1 / q))}</b></li>`).join("")}</ul></div>`;
+}
+function foundBy(s) { return new Set(DATA.players.flatMap(p => p.list.filter(c => c.species === s).map(c => c.finder))).size; }
+function openUnknownPop(btn, s) {
+  const sp = SPECIES[s], n = foundBy(s), known = n > 0;
+  const el = document.createElement("div");
+  el.className = "pop unknown";
+  el.innerHTML = `<div class="pop-big"><div class="pop-stage">${sprite(s, "normal", { scale: 6, unknown: true })}</div>
+      <div class="pop-name"><b>${known ? esc(nm(sp.name)) : t("unknown")}</b><small class="pop-kind">${esc(L("not found yet", "noch nicht gefunden"))}</small></div>
+      <div class="pop-meta">${rarityLabel(sp.rarity)}</div></div>
+    <div class="pop-side"><div class="pop-h"><small>${known ? esc(L(`found by ${n} player${n > 1 ? "s" : ""} in the channel`, `von ${n} Spieler${n > 1 ? "n" : ""} im Kanal gefunden`)) : esc(L("nobody in the channel has found it yet", "noch niemand im Kanal hat ihn gefunden"))}</small>
+      <button class="pop-x" aria-label="close">✕</button></div>
+      ${oddsBlock(s)}
+      <p class="pop-hint">${esc(L("Habitats change every 45 minutes. Bait and the Keen Nose skill make rare critters more likely.", "Lebensräume wechseln alle 45 Minuten. Lockfutter und der Skill Spürnase machen seltene Critter wahrscheinlicher."))}</p></div>`;
+  POP = { el, btn };
+  btn.classList.add("open");
+  placePop();
+  el.onclick = e => e.stopPropagation();
+  el.querySelector(".pop-x").onclick = closePop;
+}
+
+function elOdds(h, fresh) {                             // element chances per critter (RollElement, no bonuses)
+  const v = META.habitats[h] || {}, boost = v.boost, sf = h === "starfall_peak";
+  const none = fresh ? 55 : 70, rare = sf ? 15 : 5, out = { "": none / 100 };
+  const add = (pool, P) => { const w = pool.map(e => e === boost ? (sf ? 6 : 4) : 1), W = w.reduce((a, b) => a + b, 0); pool.forEach((e, i) => out[e] = P * w[i] / W); };
+  add(["fire", "water", "nature", "flower", "ice", "storm", "crystal"], (100 - none - rare) / 100);
+  add(sf ? ["cosmic", "light", "shadow"] : ["light", "shadow"], rare / 100);
+  return out;
+}
+
+function showHabitats() {
+  const all = DATA.players.flatMap(p => p.list), found = new Set(all.map(c => c.species)), now = DATA.habitat;
+  const byHab = countBy(all, c => c.habitat);
+  const hids = Object.keys(META.habitats), normal = hids.filter(h => !META.habitats[h].rare).length;
+  const pct1 = x => (x * 100).toLocaleString(LANG, { maximumFractionDigits: x < 0.1 ? 1 : 0 }) + "%";
+  const cards = hids.map(h => {
+    const o = habOdds(h), list = Object.keys(o).sort((a, b) => o[b] - o[a] || nm(SPECIES[a].name).localeCompare(nm(SPECIES[b].name)));
+    if (!list.length) return "";
+    const v = META.habitats[h], e = elOdds(h), sf = h === "starfall_peak";
+    const here = all.filter(c => c.habitat === h), seen = new Set(here.map(c => c.species));
+    const els = Object.entries(e).sort((a, b) => b[1] - a[1]).map(([k, q]) => `<span class="elc${k && k === v.boost ? " boost" : ""}" title="${k ? esc(nm(META.elements[k])) : t("normal")}">${k ? META.elements[k].icon : "⚪"} ${pct1(q)}</span>`).join("");
+    const facts = [
+      v.boost ? `${META.elements[v.boost].icon} ${esc(L(nm(META.elements[v.boost]) + " critters more often", nm(META.elements[v.boost]) + "-Critter häufiger"))}` : "",
+      v.stardust_mult > 1 ? `✨ ${esc(L("Stardust ×" + v.stardust_mult, "Sternenstaub ×" + v.stardust_mult))}` : "",
+      sf ? `🌠 ${esc(L("rare: about 1 in 13 changes (~ every 10 h), every critter lives here, cosmic only here, the Star Whale most often", "selten: etwa jeder 13. Wechsel (~ alle 10 Std.), hier lebt jeder Critter, Kosmisch nur hier, der Sternenwal am häufigsten"))}`
+         : `🔁 ${esc(L(`comes up about 1 in ${Math.round(normal * 13 / 12)} changes`, `kommt etwa bei jedem ${Math.round(normal * 13 / 12)}. Wechsel`))}`,
+    ].filter(Boolean).map(f => `<li>${f}</li>`).join("");
+    return `<div class="board hab${sf ? " wide" : ""}${h === now ? " now" : ""}" id="hab-${h}"><h3>${v.icon} ${esc(nm(v))}${h === now ? ` <em class="nowtag">${esc(L("now", "jetzt"))}</em>` : ""}</h3>
+      <ul class="habfacts">${facts}</ul>
+      <div class="habnums"><div><b>${fmt(here.length)}</b><small>${L("finds here", "Funde hier")}</small></div><div><b>${seen.size}/${list.length}</b><small>${L("species seen here", "Arten hier gesehen")}</small></div><div><b>${pct(here.length, all.length || 1)}</b><small>${L("of all finds", "aller Funde")}</small></div></div>
+      <h4>🌈 ${L("Element per critter", "Element pro Critter")}</h4><div class="els">${els}</div>
+      <h4>🎲 ${L("Chance per critter found", "Chance pro gefundenem Critter")}</h4>
+      <table class="tbl odds"><tbody>${list.map(s => `<tr${seen.has(s) ? "" : ' class="unseen"'}><td>${sprite(s, "normal", { scale: 1, unknown: !found.has(s) })}</td><td>${found.has(s) ? esc(nm(SPECIES[s].name)) : t("unknown")}</td><td><small>${rarityLabel(SPECIES[s].rarity)}</small></td><td class="r"><b>${t("oneIn", oneIn(1 / o[s]))}</b></td></tr>`).join("")}</tbody></table></div>`;
+  });
+  const order = hids.map((h, i) => [h, cards[i]]).sort((a, b) => (b[0] === now) - (a[0] === now) || (a[0] === "starfall_peak") - (b[0] === "starfall_peak"));
+  $("#app").innerHTML = `
+    <section class="board howto"><h3>🗺️ ${L("Habitats", "Lebensräume")}</h3><p class="hint">${L(
+      `The habitat changes every 45 minutes and decides who can turn up. For every critter found, the game first rolls for a legendary (1 in 128, on Starfall Peak 3 in 256), then picks by rarity: common 60 : uncommon 30 : rare 18, shared by everyone living there. Then the element, then shiny (1 in 256 for every critter alike). Critters nobody in the channel has found yet stay ???; greyed-out rows haven't turned up in that habitat yet.`,
+      `Der Lebensraum wechselt alle 45 Minuten und entscheidet, wer auftauchen kann. Für jeden gefundenen Critter würfelt das Spiel zuerst auf einen Legendären (1 zu 128, auf dem Sternenfall-Gipfel 3 zu 256), dann nach Seltenheit: gewöhnlich 60 : ungewöhnlich 30 : selten 18, geteilt unter allen, die dort leben. Dann das Element, dann Shiny (1 zu 256, für jeden Critter gleich). Critter, die im Kanal noch niemand gefunden hat, bleiben ???; ausgegraute Zeilen sind in diesem Lebensraum noch nicht aufgetaucht.`)}</p>
+      <ul class="mods">
+        <li>🪤 ${L("Bait (shop): rare critters twice as likely for a few explores", "Lockfutter (Shop): seltene Critter für ein paar Erkundungen doppelt so wahrscheinlich")}</li>
+        <li>👃 ${L("Keen Nose (skill): rare critters +5% per level", "Spürnase (Skill): seltene Critter +5% pro Stufe")}</li>
+        <li>🔮 ${L("Will-o'-Wisp as buddy: legendaries 1 in 100 instead of 1 in 128", "Irrlicht als Buddy: Legendäre 1 zu 100 statt 1 zu 128")}</li>
+        <li>🌱 ${L("First explore after a habitat change: more critters with an element (45% instead of 30%)", "Erste Erkundung nach einem Wechsel: mehr Critter mit Element (45% statt 30%)")}</li>
+        <li>😴 ${L("First explore of a stream finds 2 critters", "Erste Erkundung eines Streams findet 2 Critter")}</li>
+      </ul></section>
+    <div class="habgrid">${order.map(x => x[1]).join("")}</div>`;
+}
+
 // full-screen view: as big as the window allows, still pixel-sharp
 function zoom(s, c, label) {
   const z = document.createElement("div");
@@ -476,6 +629,7 @@ function rareMoments() {
   DATA.players.forEach(p => p.list.forEach(c => { freq[c.habitat + "|" + c.species] = (freq[c.habitat + "|" + c.species] || 0) + 1; habTotal[c.habitat] = (habTotal[c.habitat] || 0) + 1; }));
   const pSpecies = c => Math.max(0.01, (freq[c.habitat + "|" + c.species] || 1) / (habTotal[c.habitat] || 1));
   DATA.players.forEach(p => {
+    if (p.hidden) return;
     const mine = p.list.filter(c => c.finder === p.name).sort((a, b) => a.num - b.num);
     const add = (odds, text, c, extra) => out.push({ odds, text, c, who: p.name, date: c.date, extra });
     const sh = [], lg = [];
@@ -622,11 +776,11 @@ function showStats() {
     [g.icon + " " + esc(nm(g)), P.filter(p => g.members.every(s => p.speciesSet.has(s))).length]);
   const byDay = countBy(all, c => c.date), days = Object.keys(byDay).sort().slice(-30);
   const dmax = Math.max(1, ...days.map(d => byDay[d]));
-  const tried = shinies.filter(c => c.tries > 0);
+  const tried = shinies.filter(c => c.tries > 0 && vis(c.finder));
   const lucky = tried.slice().sort((a, b) => a.tries - b.tries)[0], unlucky = tried.slice().sort((a, b) => b.tries - a.tries)[0];
-  const dry = P.slice().sort((a, b) => b.sinceShiny - a.sinceShiny)[0];
+  const dry = P.filter(p => !p.hidden).sort((a, b) => b.sinceShiny - a.sinceShiny)[0];
   let hoard = null;
-  P.forEach(p => Object.entries(countBy(p.list, c => c.species)).forEach(([s, n]) => { if (!hoard || n > hoard.n) hoard = { p: p.name, s, n }; }));
+  P.filter(p => !p.hidden).forEach(p => Object.entries(countBy(p.list, c => c.species)).forEach(([s, n]) => { if (!hoard || n > hoard.n) hoard = { p: p.name, s, n }; }));
   const rec = (label, body) => `<div class="board rec"><h3>${label}</h3><div>${body || t("none0")}</div></div>`;
 
   $("#app").innerHTML = `
@@ -678,7 +832,7 @@ function nerdStats(P) {
   // explores = finds by the same player at the same moment
   const groups = [...new Set(all.map(c => c.group))];
   const sizes = countBy(groups, g => Math.min(g.length, 5));
-  const biggest = groups.slice().sort((a, b) => b.length - a.length || ms(a[0]) - ms(b[0]))[0];
+  const biggest = groups.filter(g => vis(g[0].finder)).sort((a, b) => b.length - a.length || ms(a[0]) - ms(b[0]))[0];
   const first = all[0], last = all[all.length - 1], spanMin = Math.max(1, (ms(last) - ms(first)) / 60000);
 
   // 1. the critter clock
@@ -687,7 +841,7 @@ function nerdStats(P) {
   const hmax = Math.max(1, ...byHour), peak = byHour.indexOf(Math.max(...byHour));
   const wdNames = LANG === "de" ? ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"] : ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   const wmax = Math.max(1, ...byWd);
-  const owl = Object.entries(countBy(all.filter(c => new Date(ms(c)).getHours() < 5), c => c.finder)).sort((a, b) => b[1] - a[1])[0];
+  const owl = Object.entries(countBy(all.filter(c => vis(c.finder) && new Date(ms(c)).getHours() < 5), c => c.finder)).sort((a, b) => b[1] - a[1])[0];
   boxes.push(box("🕰️ " + L("The critter clock", "Die Critter-Uhr") + ` <small>${L("finds per hour of the day (your time)", "Funde pro Tageszeit (deine Uhrzeit)")}</small>`,
     `<div class="days hours">${byHour.map((n, h) => `<div class="day${h === peak ? " pk" : ""}" title="${h}:00–${h}:59 · ${fmt(n)}"><i style="height:${100 * n / hmax}%"></i><small>${h % 3 ? "" : h}</small></div>`).join("")}</div>
      <div class="days wd">${byWd.map((n, i) => `<div class="day" title="${wdNames[i]}: ${fmt(n)}"><i style="height:${100 * n / wmax}%"></i><small>${wdNames[i]}</small></div>`).join("")}</div>
@@ -699,18 +853,18 @@ function nerdStats(P) {
   const fastest = [];
   const byFinder = {};
   groups.forEach(g => (byFinder[g[0].finder] = byFinder[g[0].finder] || []).push(g));
-  Object.values(byFinder).forEach(gs => { gs.sort((a, b) => ms(a[0]) - ms(b[0])); for (let i = 1; i < gs.length; i++) fastest.push([ms(gs[i][0]) - ms(gs[i - 1][0]), gs[i][0]]); });
+  Object.entries(byFinder).forEach(([f, gs]) => { if (!vis(f)) return; gs.sort((a, b) => ms(a[0]) - ms(b[0])); for (let i = 1; i < gs.length; i++) fastest.push([ms(gs[i][0]) - ms(gs[i - 1][0]), gs[i][0]]); });
   fastest.sort((a, b) => a[0] - b[0]);
-  const dayBest = Object.entries(countBy(all, c => c.finder + "|" + new Date(ms(c)).toLocaleDateString(loc))).sort((a, b) => b[1] - a[1])[0];
+  const dayBest = Object.entries(countBy(all.filter(c => vis(c.finder)), c => c.finder + "|" + new Date(ms(c)).toLocaleDateString(loc))).sort((a, b) => b[1] - a[1])[0];
   boxes.push(box("🧭 " + L("Explores", "Erkundungen"),
     bars([1, 2, 3, 4, 5].map(n => [n === 5 ? "5+ 🐾" : n + " 🐾", sizes[n] || 0]), groups.length) +
-    kv([[L("Biggest single explore", "Größte einzelne Erkundung"), `${plink(biggest[0].finder)} · <b>${biggest.length}</b> ${L("critters", "Critter")} <small>${when(biggest[0])}</small>`],
+    kv([biggest ? [L("Biggest single explore", "Größte einzelne Erkundung"), `${plink(biggest[0].finder)} · <b>${biggest.length}</b> ${L("critters", "Critter")} <small>${when(biggest[0])}</small>`] : null,
         fastest[0] ? [L("Quickest back-to-back", "Schnellste Doppel-Erkundung"), `${plink(fastest[0][1].finder)} · ${Math.round(fastest[0][0] / 1000)} s`] : null,
         dayBest ? [L("Most finds in one day", "Meiste Funde an einem Tag"), `${plink(dayBest[0].split("|")[0])} · <b>${fmt(dayBest[1])}</b> <small>${esc(dayBest[0].split("|")[1])}</small>`] : null,
         [L("Average critters per explore", "Ø Critter pro Erkundung"), (all.length / groups.length).toLocaleString(LANG, { maximumFractionDigits: 2 })]])));
 
   // 3. luck: real vs expected
-  const luck = P.map(p => {
+  const luck = P.filter(p => !p.hidden).map(p => {
     const mine = all.filter(c => c.finder === p.name);
     const expSh = mine.length / 256, sh = mine.filter(c => c.shiny).length;
     const expLg = mine.reduce((a, c) => a + (c.habitat === "starfall_peak" ? 3 / 256 : 1 / 128), 0), lg = mine.filter(c => rare(c.species) === "legendary").length;
@@ -723,7 +877,8 @@ function nerdStats(P) {
 
   // 4. streaks
   let plain = null, same = null, elStreak = null;
-  Object.values(byFinder).forEach(gs => {
+  Object.entries(byFinder).forEach(([f, gs]) => {
+    if (!vis(f)) return;
     const seq = gs.flat();
     let a = 0, b = 1, e = 0;
     seq.forEach((c, i) => {
@@ -738,7 +893,7 @@ function nerdStats(P) {
   const firstBy = {};
   const seenSp = new Set();
   all.forEach(c => { if (!seenSp.has(c.species)) { seenSp.add(c.species); firstBy[c.finder] = (firstBy[c.finder] || 0) + 1; } });
-  const pioneer = Object.entries(firstBy).sort((a, b) => b[1] - a[1]);
+  const pioneer = Object.entries(firstBy).filter(([n]) => vis(n)).sort((a, b) => b[1] - a[1]);
   boxes.push(box("🔁 " + L("Streaks & firsts", "Serien & Erstfunde"), kv([
     plain && [L("Longest run without an element", "Längste Serie ohne Element"), `${plink(plain.c.finder)} · <b>${plain.n}</b>`],
     same && [L("Same species in a row", "Gleiche Art hintereinander"), `${plink(same.c.finder)} · <b>${same.n}×</b> ${esc(nm(SPECIES[same.c.species].name))}`],
@@ -760,10 +915,10 @@ function nerdStats(P) {
 
   // 6. where critters end up
   const moved = all.filter(c => c.finder !== c.owner);
-  const collector = Object.entries(countBy(moved, c => c.owner)).sort((a, b) => b[1] - a[1])[0];
-  const giver = Object.entries(countBy(moved.filter(c => c.finder !== "-"), c => c.finder)).sort((a, b) => b[1] - a[1])[0];
+  const collector = Object.entries(countBy(moved.filter(c => vis(c.owner)), c => c.owner)).sort((a, b) => b[1] - a[1])[0];
+  const giver = Object.entries(countBy(moved.filter(c => c.finder !== "-" && vis(c.finder)), c => c.finder)).sort((a, b) => b[1] - a[1])[0];
   const nicks = all.filter(c => c.nick);
-  const longNick = nicks.slice().sort((a, b) => b.nick.length - a.nick.length)[0];
+  const longNick = nicks.filter(c => vis(c.owner)).sort((a, b) => b.nick.length - a.nick.length)[0];
   const rarityMix = countBy(all, c => rare(c.species));
   boxes.push(box("🧳 " + L("Travels & names", "Reisen & Namen"), kv([
     [L("Critters now owned by someone else than the finder", "Critter, die jetzt jemand anderem gehören als dem Finder"), `<b>${fmt(moved.length)}</b> (${pct(moved.length, all.length)})`],
@@ -792,7 +947,7 @@ function nerdStats(P) {
   P.forEach(p => Object.entries(p.buys || {}).forEach(([k, n]) => buys[k] = (buys[k] || 0) + n));
   const tb = P.reduce((a, p) => a + berries(p), 0);
   if (tb) {
-    const top = P.filter(p => berries(p)).sort((a, b) => berries(b) - berries(a));
+    const top = P.filter(p => !p.hidden && berries(p)).sort((a, b) => berries(b) - berries(a));
     boxes.push(box("🍓 " + L("Strawberry economy", "Erdbeer-Wirtschaft"), kv([
       [L("Spent in total", "Insgesamt ausgegeben"), `<b>${fmt(tb)}</b> 🍓`],
       ...Object.entries(buys).sort((a, b) => b[1] - a[1]).map(([k, n]) => [TXT[LANG].items[k] || esc(k), `${fmt(n)}×`]),
@@ -805,7 +960,7 @@ function nerdStats(P) {
   const rarestFound = common.filter(([s]) => rare(s) !== "legendary").slice(-1)[0];
   const shinyGaps = all.filter(c => c.shiny && c.tries > 0).map(c => c.tries);
   const median = a => { const b = a.slice().sort((x, y) => x - y); return b.length ? b[Math.floor(b.length / 2)] : 0; };
-  const pctComplete = P.map(p => [p.name, p.speciesSet.size / ORDER.length]).sort((a, b) => b[1] - a[1])[0];
+  const pctComplete = P.filter(p => !p.hidden).map(p => [p.name, p.speciesSet.size / ORDER.length]).sort((a, b) => b[1] - a[1])[0];
   const allShinyOdds = Math.pow(255 / 256, all.length);
   boxes.push(box("🤯 " + L("Odd facts", "Kuriose Fakten"), kv([
     [L("Most common critter", "Häufigster Critter"), `${esc(nm(SPECIES[common[0][0]].name))} · ${fmt(common[0][1])}×`],
@@ -813,10 +968,15 @@ function nerdStats(P) {
     shinyGaps.length ? [L("Median wait for a shiny", "Median-Wartezeit auf ein Shiny"), `${fmt(median(shinyGaps))} ${t("tries")} <small title="${L("half of all shinies come within 177 tries (256 × ln 2); the average is 256", "die Hälfte aller Shinys kommt innerhalb von 177 Versuchen (256 × ln 2); der Durchschnitt ist 256")}">(${L("theory", "Theorie")}: 177 · ${shinyGaps.length} ${L("shinies", "Shinys")})</small>`] : null,
     pctComplete && [L("Closest to a full Critterdex", "Am nächsten am vollen Critterdex"), `${plink(pctComplete[0])} · ${pct(pctComplete[1], 1)}`],
     [L("Chance of zero shinies in this many finds", "Chance auf null Shinys bei so vielen Funden"), allShinyOdds < 1e-3 ? "< " + (0.1).toLocaleString(LANG) + "%" : pct(allShinyOdds, 1)],
+    [L("OG finds (before effects were tracked)", "OG-Funde (vor der Effekt-Speicherung)"), `${fmt(all.filter(c => !c.fx).length)} <small>· ${pct(all.filter(c => !c.fx).length / (all.length || 1), 1)}</small>`],
     [L("If all critters stood in a line (32 px each)", "Alle Critter in einer Reihe (je 32 px)"), `${(all.length * 32 / 3780).toLocaleString(LANG, { maximumFractionDigits: 1 })} m ${L("of screen", "Bildschirm")}`],
     [L("Stardust in the game right now", "Sternenstaub gerade im Spiel"), `✨ ${fmt(P.reduce((a, p) => a + p.stardust, 0))} <small>· ${L("explores", "Erkundungen")} ${fmt(P.reduce((a, p) => a + p.explores, 0))}</small>`]])));
 
   return `<h2>🤓 ${L("Nerd corner", "Nerd-Ecke")} <small>${L("every number we can squeeze out of the data", "jede Zahl, die sich aus den Daten pressen lässt")}</small></h2><div class="nerds">${boxes.filter(b => b.includes("nerd wide")).concat(boxes.filter(b => !b.includes("nerd wide"))).join("")}</div>`;
+}
+
+function ogChip(c) {
+  return c.fx ? "" : ` <span class="og" title="${esc(L("OG find: made before the game recorded effects (shop explore, charm, lure, buddy …)", "OG-Fund: entstanden, bevor das Spiel Effekte gespeichert hat (Shop-Erkundung, Glücksbringer, Köder, Buddy …)"))}">OG</span>`;
 }
 
 function playerStats(p) {
@@ -856,7 +1016,7 @@ function renderList(p) {
   $("#list").innerHTML = rows.slice(0, SHOWN).map(c => {
     const h = META.habitats[c.habitat];
     return `<div class="item ${c.shiny ? "isshiny" : ""}" data-num="${c.num}" tabindex="0">${sprite(c.species, variantOf(c), { scale: 2, shiny: c.shiny })}
-      <div><div class="t"><em>#${c.num}</em>${esc(critterName(c))}${c.nick ? ` <b class="nick">“${esc(c.nick)}”</b>` : ""}</div>
+      <div><div class="t"><em>#${c.num}</em>${esc(critterName(c))}${c.nick ? ` <b class="nick">“${esc(c.nick)}”</b>` : ""}${ogChip(c)}</div>
       <div class="m">${t("foundby")} ${c.finder === "-" ? t("deletedPlayer") : esc(c.finder)} · ${esc(c.date)}${h ? " · " + h.icon + " " + esc(nm(h)) : ""}</div></div></div>`;
   }).join("") || `<p class="empty">${t("none")}</p>`;
   $("#more").style.display = rows.length > SHOWN ? "" : "none";
@@ -958,8 +1118,8 @@ function openCard(it, c, p) {
     if (SPECIES[bs]) buddy = `${sprite(bs, be || (bsh ? "shiny" : "normal"), { scale: 1, shiny: !!bsh })} ${esc((be && META.elements[be] ? META.elements[be].icon + " " + nm(META.elements[be]) + " " : "") + nm(SPECIES[bs].name))}`;
   }
   // odds
-  const pSp = sp.rarity === "legendary" ? 1 / 128 : (IDX.freq[c.habitat + "|" + c.species] || 1) / (IDX.habTot[c.habitat] || 1);
-  const pEl = (IDX.elTot[c.element] || 1) / IDX.total, pSh = c.shiny ? 1 / 256 : 255 / 256;
+  const pSp = habOdds(c.habitat)[c.species] || (sp.rarity === "legendary" ? 1 / 128 : (IDX.freq[c.habitat + "|" + c.species] || 1) / (IDX.habTot[c.habitat] || 1));
+  const pEl = elOdds(c.habitat)[c.element || ""] || (IDX.elTot[c.element] || 1) / IDX.total, pSh = c.shiny ? 1 / 256 : 255 / 256;
   const kindOdds = 1 / (pSp * pEl * pSh);
   const together = g.filter(x => x !== c);
   const rows = [
@@ -979,14 +1139,13 @@ function openCard(it, c, p) {
   const el = document.createElement("div");
   el.className = "card";
   el.innerHTML = `<div class="card-big"><div class="pop-stage">${sprite(c.species, variantOf(c), { scale: 5, shiny: c.shiny })}</div>
-      <b>${esc(critterName(c))}</b>${c.nick ? `<span class="nick">“${esc(c.nick)}”</span>` : ""}<small>#${c.num} · ${plink(c.owner)}</small>
+      <b>${esc(critterName(c))}${ogChip(c)}</b>${c.nick ? `<span class="nick">“${esc(c.nick)}”</span>` : ""}<small>#${c.num} · ${plink(c.owner)}</small>
       <button class="pop-zoom">⤢ ${t("enlarge")}</button></div>
     <div class="card-info"><button class="pop-x" aria-label="close">✕</button>
       <dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("")}</dl>
       <h4>✨ ${L("Effects on this find", "Effekte bei diesem Fund")}</h4>
-      ${eff.length ? `<ul class="fx">${eff.join("")}</ul>` : `<p class="hint">${L("nothing special: a plain explore", "nichts Besonderes: eine normale Erkundung")}</p>`}
-      <p class="hint">${recorded ? "" : L("≈ worked out from the find times. Every effect (lure, bait, charm, painted, buddy, Stardust …) is recorded for finds from 13 Dec 2026 on.",
-        "≈ aus den Fundzeiten erschlossen. Alle Effekte (Köder, Lockfutter, Glücksbringer, bemalt, Buddy, Sternenstaub …) werden für Funde ab 13.12.2026 gespeichert.")}</p></div>`;
+      ${eff.length ? `<ul class="fx">${eff.join("")}</ul>` : `<p class="hint">${recorded ? L("nothing special: a plain explore", "nichts Besonderes: eine normale Erkundung") : L("no effects known (OG find)", "keine Effekte bekannt (OG-Fund)")}</p>`}
+      ${recorded ? "" : `<p class="hint og-note"><span class="og">OG</span> ${esc(L("Found before effects were tracked. Lines marked ≈ are worked out from the find times; a shop explore, charm, lure, bait, paint, buddy or Stardust can't be seen from those.", "Gefunden, bevor Effekte gespeichert wurden. Zeilen mit ≈ sind aus den Fundzeiten erschlossen; Shop-Erkundung, Glücksbringer, Köder, Lockfutter, Farbe, Buddy oder Sternenstaub sieht man daran nicht."))}</p>`}</div>`;
   CARD = { el, it };
   it.classList.add("open");
   const items = [...it.parentElement.children].filter(x => x.classList.contains("item"));
