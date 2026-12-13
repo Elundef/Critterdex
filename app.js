@@ -21,7 +21,24 @@ const TXT = {
         luckNote: "{0} found · {1} expected", luckier: "{0}× luckier than average 🍀", luckAvg: "right on average", luckLess: "a bit unlucky so far", howto: "How to play", howtoNote: "Type the commands in Twitch chat at twitch.tv/elundef. 1 in 256 critters is shiny ✨, the habitat changes every 45 minutes 🗺️, and every find gives Stardust.", playerStats: "Statistics", perStream: "explores", expected: "expected",
         tree: "Skill tree", treeNote: "Buy skills with Stardust in chat. Unlocks open up once a branch is high enough.", needs: "needs {0} level {1}", needsAll: "needs all four base skills at max", learned: "learned", copy: "copy", copied: "copied!", next: "next level",
         duels: "Duels", duelNote: "{0} won · {1} lost", vs: "vs", friendly: "friendly", stakeDust: "{0} Stardust", stakeCritter: "for {0}", adv: "💥 element advantage", won: "Won", lost: "Lost", showHist: "show history", hideHist: "hide history",
-        none0: "–", found: "found", nobody: "nobody yet" },
+        none0: "–", found: "found", nobody: "nobody yet",
+        perks: "Perks", perksNote: "Your buddy (!buddy #12) gives you a perk from its element. Legendaries have an extra perk of their own, and both stack: a legendary with an element gives you two perks!",
+        elPerks: "Element perks", legPerks: "Legendary perks", perkCmd: "In chat: !perks · !perks legendary · !perks yeti", perkOwners: "{0} found",
+        berries: "strawberries spent", mostBerries: "Most strawberries spent", shop: "Bought in the shop",
+        items: { explore: "Explore", stardust: "Stardust", bait: "Bait", lure: "Lure", charm: "Shiny Charm", habitat: "Habitat", starfall: "Starfall" },
+        normal: "Normal", allOf: "show all in the collection ↓", kinds: "{0} kinds",
+        duelsTab: "Duels", duelIntro: "Your buddy fights for you. Challenge someone in chat, they have 2 minutes to !accept. Best of three rounds wins.",
+        duelKinds: "Three kinds of duel", dFriendly: "Friendly", dFriendlyT: "the winner gets +15 ✨ Stardust (up to 5 paid wins per stream)",
+        dDust: "For Stardust", dDustT: "both put the same amount in, the winner takes it all", dCritter: "For critters", dCritterT: "you each bet one critter, the winner keeps both. Shinies and legendaries need !accept shiny",
+        power: "How strong is my buddy?", powerT: "Every round both buddies roll: power + a dice from 0 to 6. With an element advantage the roll counts ×1.5. The higher roll wins the round.",
+        rarity: "Rarity", starsT: "Stars", starsNote: "★ 3 of the same critter · ★★ 9 · ★★★ 27: each star is +1 power", notCount: "Doesn't count: shiny (looks only) and buddy perks.",
+        wheel: "Element wheel", wheelNote: "An arrow means “beats”. Hover an element to see only its arrows.", strongVs: "strong against", weakVs: "weak against",
+        noEl: "Critters without an element have no advantage and no weakness.", common: "common", uncommon: "uncommon", rare: "rare",
+        rareTab: "Rare moments", rareIntro: "The luckiest things that happened in chat, with the odds of them happening. The odds are worked out from the game's real chances (shiny 1 in 256, legendary 1 in 128 in its habitat, double finds from the skill tree).",
+        oneIn: "1 in {0}", rmShinyLeg: "✨ shiny and 👑 legendary only {0} finds apart", rmShinyLegSame: "a ✨ shiny 👑 legendary!",
+        rmDoubleLeg: "👑 legendary in a double find (Double Find {0}: {1}%)", rmTwoShiny: "two ✨ shinies only {0} finds apart", rmTwoLeg: "two 👑 legendaries only {0} finds apart",
+        rmFastShiny: "✨ shiny after only {0} tries", rmSame: "{0}× {1} in a row", rmPlain: "{0}× {1} in a row, none of them with an element",
+        rmNone: "Nothing rare yet. Keep exploring!", noneEl: "Normal" },
   de: { find: "Spieler suchen…", tagline: "Erkunde im Chat, sammle alle {0} Critter, jage Shinies.",
         species: "Meiste Critter", shinies: "Meiste Shinies", dust: "Meister Sternenstaub", caught: "gefangen", shiny: "Shiny",
         stardust: "Sternenstaub", since: "Erkundungen seit dem letzten Shiny", buddy: "Buddy", nobuddy: "Noch kein Buddy", perk: "Buddy-Bonus", noperk: "Kein Bonus, einfach ein guter Freund 🐾",
@@ -38,9 +55,33 @@ const TXT = {
         luckNote: "{0} gefunden · {1} erwartet", luckier: "{0}× mehr Glück als der Durchschnitt 🍀", luckAvg: "genau im Durchschnitt", luckLess: "bisher etwas Pech", howto: "So wird gespielt", howtoNote: "Tippe die Befehle im Twitch-Chat auf twitch.tv/elundef. 1 von 256 Crittern ist shiny ✨, der Lebensraum wechselt alle 45 Minuten 🗺️ und jeder Fund gibt Sternenstaub.", playerStats: "Statistik", perStream: "Erkundungen", expected: "erwartet",
         tree: "Skilltree", treeNote: "Skills kaufst du im Chat mit Sternenstaub. Freischaltungen öffnen sich, sobald ein Zweig hoch genug ist.", needs: "braucht {0} Stufe {1}", needsAll: "braucht alle vier Grundskills auf Max", learned: "gelernt", copy: "kopieren", copied: "kopiert!", next: "nächste Stufe",
         duels: "Duelle", duelNote: "{0} gewonnen · {1} verloren", vs: "gegen", friendly: "freundlich", stakeDust: "{0} Sternenstaub", stakeCritter: "um {0}", adv: "💥 Elementvorteil", won: "Gewonnen", lost: "Verloren", showHist: "Verlauf anzeigen", hideHist: "Verlauf ausblenden",
-        none0: "–", found: "gefunden", nobody: "noch niemand" },
+        none0: "–", found: "gefunden", nobody: "noch niemand",
+        perks: "Boni", perksNote: "Dein Buddy (!buddy #12) gibt dir einen Bonus seines Elements. Legendäre haben zusätzlich einen eigenen Bonus, und beide zählen: ein Legendärer mit Element gibt dir zwei Boni!",
+        elPerks: "Element-Boni", legPerks: "Legendäre Boni", perkCmd: "Im Chat: !perks · !perks legendär · !perks yeti", perkOwners: "{0} gefunden",
+        berries: "Erdbeeren ausgegeben", mostBerries: "Meiste Erdbeeren ausgegeben", shop: "Im Shop gekauft",
+        items: { explore: "Erkunden", stardust: "Sternenstaub", bait: "Lockfutter", lure: "Köder", charm: "Glücksbringer", habitat: "Lebensraum", starfall: "Sternenfall" },
+        normal: "Normal", allOf: "alle in der Sammlung zeigen ↓", kinds: "{0} Sorten",
+        duelsTab: "Duelle", duelIntro: "Dein Buddy kämpft für dich. Fordere jemanden im Chat heraus, er hat 2 Minuten für !accept. Wer zuerst 2 Runden gewinnt, siegt.",
+        duelKinds: "Drei Arten von Duell", dFriendly: "Freundlich", dFriendlyT: "der Sieger bekommt +15 ✨ Sternenstaub (bis zu 5 bezahlte Siege pro Stream)",
+        dDust: "Um Sternenstaub", dDustT: "beide setzen gleich viel, der Sieger nimmt alles", dCritter: "Um Critter", dCritterT: "jeder setzt einen Critter, der Sieger behält beide. Shinies und Legendäre brauchen !accept shiny",
+        power: "Wie stark ist mein Buddy?", powerT: "In jeder Runde würfeln beide Buddys: Stärke + ein Würfel von 0 bis 6. Mit Elementvorteil zählt der Wurf ×1,5. Der höhere Wurf gewinnt die Runde.",
+        rarity: "Seltenheit", starsT: "Sterne", starsNote: "★ 3 gleiche Critter · ★★ 9 · ★★★ 27: jeder Stern ist +1 Stärke", notCount: "Zählt nicht: Shiny (nur Optik) und Buddy-Boni.",
+        wheel: "Element-Rad", wheelNote: "Ein Pfeil heißt „schlägt“. Fahr über ein Element, um nur seine Pfeile zu sehen.", strongVs: "stark gegen", weakVs: "schwach gegen",
+        noEl: "Critter ohne Element haben keinen Vorteil und keine Schwäche.", common: "häufig", uncommon: "ungewöhnlich", rare: "selten",
+        rareTab: "Seltene Momente", rareIntro: "Die glücklichsten Momente im Chat, mit der Chance, dass so etwas passiert. Gerechnet mit den echten Chancen des Spiels (Shiny 1 zu 256, Legendär 1 zu 128 im eigenen Lebensraum, Doppelfunde aus dem Skilltree).",
+        oneIn: "1 zu {0}", rmShinyLeg: "✨ Shiny und 👑 Legendär nur {0} Funde auseinander", rmShinyLegSame: "ein ✨ shiny 👑 Legendärer!",
+        rmDoubleLeg: "👑 Legendär in einem Doppelfund (Doppelfund {0}: {1} %)", rmTwoShiny: "zwei ✨ Shinies nur {0} Funde auseinander", rmTwoLeg: "zwei 👑 Legendäre nur {0} Funde auseinander",
+        rmFastShiny: "✨ Shiny nach nur {0} Versuchen", rmSame: "{0}× {1} hintereinander", rmPlain: "{0}× {1} hintereinander, kein einziger mit Element",
+        rmNone: "Noch nichts Seltenes. Weiter erkunden!", noneEl: "Normal" },
 };
 const t = (k, ...a) => TXT[LANG][k].replace(/\{(\d)\}/g, (_, i) => a[i]);
+const berries = p => p.berries || 0;
+
+// duel rules, same as the game (CrittersGame: Beats, Power, STAR_AT)
+const STAR_AT = [3, 9, 27];                 // copies for ★ / ★★ / ★★★: each star is 3 of the one below
+const BEATS = { fire: ["nature", "flower", "ice"], water: ["fire", "crystal"], nature: ["water", "storm"], flower: ["water", "shadow"],
+  ice: ["nature", "flower"], storm: ["water", "ice"], crystal: ["storm", "ice"], light: ["shadow"], shadow: ["cosmic"], cosmic: ["light", "fire"] };
+const RARITY_POWER = { common: 1, uncommon: 2, rare: 3, legendary: 5 };
 const nm = o => o[LANG] || o.en;
 
 const SPECIES = {}, ORDER = [];
@@ -117,6 +158,9 @@ function header() {
   $("#q").placeholder = t("find");
   document.querySelector('[data-nav][href="#"]').textContent = "🏆 " + t("home");
   document.querySelector('[data-nav][href="#stats"]').textContent = "📊 " + t("stats");
+  document.querySelector('[data-nav][href="#perks"]').textContent = "🎁 " + t("perks");
+  document.querySelector('[data-nav][href="#duels"]').textContent = "⚔️ " + t("duelsTab");
+  document.querySelector('[data-nav][href="#rare"]').textContent = "🍀 " + t("rareTab");
   const h = META.habitats[DATA.habitat];
   $("#habitat").innerHTML = h ? `${t("now")} <b>${h.icon} ${esc(nm(h))}</b>` : "";
   $("#updated").textContent = DATA.updated ? t("updated", new Date(DATA.updated).toLocaleString(LANG)) : "";
@@ -125,8 +169,11 @@ function header() {
 function route() {
   header();
   const m = location.hash.match(/^#player=(.+)$/);
-  if (m) showPlayer(decodeURIComponent(m[1])); else if (location.hash === "#stats") showStats(); else showHome();
-  document.querySelectorAll("[data-nav]").forEach(a => a.classList.toggle("on", a.getAttribute("href") === (location.hash === "#stats" ? "#stats" : m ? "-" : "#")));
+  closePop();
+  const tab = ["#stats", "#perks", "#duels", "#rare"].includes(location.hash) ? location.hash : m ? "-" : "#";
+  if (m) showPlayer(decodeURIComponent(m[1])); else if (tab === "#stats") showStats(); else if (tab === "#perks") showPerks();
+  else if (tab === "#duels") showDuels(); else if (tab === "#rare") showRare(); else showHome();
+  document.querySelectorAll("[data-nav]").forEach(a => a.classList.toggle("on", a.getAttribute("href") === tab));
   window.scrollTo(0, 0);
 }
 
@@ -139,6 +186,7 @@ const CMDS = [
   ["!critter #12", "details of one critter by its number", "Details zu einem Critter über seine Nummer"],
   ["!habitat", "where we are now and when it changes", "wo wir gerade sind und wann es wechselt"],
   ["!buddy #12", "pick your buddy: it gives a perk from its element, legendaries an extra one of their own", "Buddy wählen: er gibt einen Bonus seines Elements, Legendäre zusätzlich einen eigenen"],
+  ["!perks", "what every element and legendary buddy gives you (!perks legendary, !perks yeti)", "was dir jedes Element und jeder legendäre Buddy bringt (!perks legendär, !perks yeti)"],
   ["!name #12 Fluffy", "give one of your critters a name", "einem deiner Critter einen Namen geben"],
   ["!give @name #12", "gift a critter (then !confirm)", "einen Critter verschenken (dann !confirm)"],
   ["!trade @name #12 #5", "offer your #12 for their #5 (they !accept)", "dein #12 gegen sein #5 anbieten (!accept zum Annehmen)"],
@@ -168,6 +216,7 @@ function showHome() {
       <div class="board"><h3>📖 ${t("species")}</h3><ol>${top(p => p.speciesSet.size * 1e6 + p.list.length, p => p.speciesSet.size + "/" + ORDER.length)}</ol></div>
       <div class="board"><h3>✨ ${t("shinies")}</h3><ol>${top(p => p.shinyCount, p => p.shinyCount)}</ol></div>
       <div class="board"><h3>✨ ${t("dust")}</h3><ol>${top(p => p.stardust, p => p.stardust.toLocaleString(LANG))}</ol></div>
+      ${P.some(p => berries(p) > 0) ? `<div class="board"><h3>🍓 ${t("mostBerries")}</h3><ol>${top(berries, p => "🍓 " + fmt(berries(p)))}</ol></div>` : ""}
     </div>`;
 }
 
@@ -184,7 +233,7 @@ function showPlayer(name) {
       if (!mine.length) return `<div class="tile">${sprite(s, "normal", { unknown: true })}<div class="nm">${t("unknown")}</div><div class="sub">&nbsp;</div><div class="stars"></div></div>`;
       const els = new Set(mine.map(c => c.element).filter(Boolean));
       const hasShiny = mine.some(c => c.shiny);
-      const stars = [3, 6, 10].filter(n => mine.length >= n).length;
+      const stars = STAR_AT.filter(n => mine.length >= n).length;
       const dots = Object.keys(META.elements).map(e =>
         `<i title="${esc(nm(META.elements[e]))}" style="${els.has(e) ? `background:${META.element_glow[e]}` : ""}"></i>`).join("");
       // show the best one owned: shiny first, then rare element, then any element, else normal
@@ -210,7 +259,9 @@ function showPlayer(name) {
           <div class="stat"><b>✨ ${p.shinyCount}</b><span>${t("shiny")}</span></div>
           <div class="stat"><b>${p.stardust.toLocaleString(LANG)}</b><span>${t("stardust")}</span></div>
           <div class="stat"><b>${p.sinceShiny}</b><span>${t("since")}</span></div>
-        </div></div>
+          ${berries(p) ? `<div class="stat berry" title="${esc(shopLine(p))}"><b>🍓 ${fmt(berries(p))}</b><span>${t("berries")}</span></div>` : ""}
+        </div>
+        ${berries(p) ? `<div class="shopline">🍓 ${t("shop")}: ${esc(shopLine(p))}</div>` : ""}</div>
     </section>
     <h2>📖 ${t("dex")} <small>${p.speciesSet.size}/${ORDER.length}</small></h2>${groups}
     ${playerStats(p)}
@@ -222,16 +273,219 @@ function showPlayer(name) {
 
   FILTER = "all"; SHOWN = 120;
   renderFilters(p); renderList(p);
-  $("#app").querySelectorAll(".tile[data-species]").forEach(b => b.onclick = () => {
-    FILTER = "sp:" + b.dataset.species; SHOWN = 120; renderFilters(p); renderList(p);
-    $("#coll").scrollIntoView({ behavior: "smooth" });
-  });
+  $("#app").querySelectorAll(".tile[data-species]").forEach(b => b.onclick = e => { e.stopPropagation(); openPop(b, p); });
   $("#more").onclick = () => { SHOWN += 240; renderList(p); };
   const hb = $("#histbtn");
   if (hb) hb.onclick = () => { const d = $("#duels"); d.hidden = !d.hidden; hb.textContent = t(d.hidden ? "showHist" : "hideHist"); };
   $("#app").querySelectorAll("[data-copy]").forEach(b => b.onclick = async () => {
     try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = t("copied"); setTimeout(() => b.textContent = t("copy"), 1500); } catch { /* no clipboard */ }
   });
+}
+
+function shopLine(p) {
+  const it = TXT[LANG].items;
+  return Object.entries(p.buys || {}).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n}× ${it[k] || k}`).join(" · ");
+}
+
+// ------------------------------------------------------------------ popup under a Critterdex tile: every kind you own, how many
+let POP = null;
+function closePop() { if (POP) { POP.btn.classList.remove("open"); POP.el.remove(); POP = null; } }
+function openPop(btn, p) {
+  const again = POP && POP.btn === btn;
+  closePop();
+  if (again) return;                                       // second click on the same tile closes it
+  const s = btn.dataset.species, mine = p.list.filter(c => c.species === s);
+  const kinds = {};
+  mine.forEach(c => { const k = (c.shiny ? "1" : "0") + "|" + c.element; (kinds[k] = kinds[k] || []).push(c); });
+  const elOrder = ["", ...Object.keys(META.elements)];
+  const rows = Object.entries(kinds).sort(([a], [b]) => (b[0] - a[0]) || (elOrder.indexOf(a.slice(2)) - elOrder.indexOf(b.slice(2))))
+    .map(([k, list]) => {
+      const c = list[0], el = c.element, nick = list.filter(x => x.nick).map(x => "“" + x.nick + "”");
+      const label = (c.shiny ? "✨ Shiny " : "") + (el ? META.elements[el].icon + " " + nm(META.elements[el]) : c.shiny ? "" : t("normal"));
+      return `<div class="pk${c.shiny ? " isshiny" : ""}" title="${esc(list.map(x => "#" + x.num).join(", "))}">${sprite(s, variantOf(c), { scale: 2, shiny: c.shiny })}
+        <b>${list.length}×</b><span>${esc(label)}${nick.length ? `<small>${esc(nick.slice(0, 3).join(", "))}</small>` : ""}</span></div>`;
+    }).join("");
+  const el = document.createElement("div");
+  el.className = "pop";
+  el.innerHTML = `<div class="pop-h"><b>${esc(nm(SPECIES[s].name))}</b><small>×${mine.length} · ${t("kinds", Object.keys(kinds).length)}</small>
+      <button class="pop-x" aria-label="close">✕</button></div>
+    <div class="pop-l">${rows}</div><button class="pop-all">${t("allOf")}</button>`;
+  document.body.appendChild(el);
+  btn.classList.add("open");
+  POP = { el, btn };
+  const r = btn.getBoundingClientRect(), w = el.offsetWidth;
+  const left = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), document.documentElement.clientWidth - w - 8);
+  el.style.left = left + window.scrollX + "px";
+  el.style.top = r.bottom + window.scrollY + 8 + "px";
+  el.style.setProperty("--arrow", Math.max(14, Math.min(w - 14, r.left + r.width / 2 - left)) + "px");
+  el.onclick = e => e.stopPropagation();
+  el.querySelector(".pop-x").onclick = closePop;
+  el.querySelector(".pop-all").onclick = () => {
+    closePop();
+    FILTER = "sp:" + s; SHOWN = 120; renderFilters(p); renderList(p);
+    $("#coll").scrollIntoView({ behavior: "smooth" });
+  };
+}
+document.addEventListener("click", closePop);
+document.addEventListener("keydown", e => { if (e.key === "Escape") closePop(); });
+window.addEventListener("resize", closePop);
+
+// ------------------------------------------------------------------ perks page
+function showPerks() {
+  const P = DATA.perksInfo || DATA.buddyPerks || {}, i = LANG === "de" ? 1 : 0;
+  const all = DATA.players.flatMap(p => p.list);
+  const SAMPLE = { fire: "fox", light: "chick", ice: "penguin", storm: "cat", water: "otter", nature: "rabbit", flower: "axolotl", cosmic: "owl", crystal: "hedgehog", shadow: "bat" };
+  const els = Object.keys(META.elements).filter(e => P[e]).map(e => {
+    const sp = SPECIES[SAMPLE[e]] ? SAMPLE[e] : ORDER[0], n = all.filter(c => c.element === e).length;
+    return `<div class="perk">${sprite(sp, e, { scale: 2 })}<div><b>${META.elements[e].icon} ${esc(nm(META.elements[e]))}</b>
+      <div class="pt-t">${esc(P[e][i])}</div><small>${t("perkOwners", fmt(n))}</small></div></div>`;
+  }).join("");
+  const legs = ORDER.filter(s => SPECIES[s].rarity === "legendary" && P[s]).map(s => {
+    const n = all.filter(c => c.species === s).length;
+    return `<div class="perk leg">${sprite(s, "normal", { scale: 2, unknown: n === 0 })}<div><b>👑 ${esc(nm(SPECIES[s].name))}</b>
+      <div class="pt-t">${esc(P[s][i])}</div><small>${n ? t("perkOwners", fmt(n)) : t("nobody")}</small></div></div>`;
+  }).join("");
+  $("#app").innerHTML = `
+    <section class="board howto"><h3>🎁 ${t("perks")}</h3><p class="hint">${t("perksNote")}</p><p class="hint"><code>${t("perkCmd")}</code></p></section>
+    <h2>🌈 ${t("elPerks")}</h2><div class="perks">${els}</div>
+    <h2>👑 ${t("legPerks")}</h2><div class="perks">${legs}</div>`;
+}
+
+// ------------------------------------------------------------------ duels page: rules + element wheel
+function elementWheel() {
+  const ORDER_EL = ["fire", "nature", "water", "storm", "crystal", "ice", "flower", "shadow", "cosmic", "light"].filter(e => META.elements[e]);
+  const W = 560, C = W / 2, R = 205, NR = 34;
+  const pos = {};
+  ORDER_EL.forEach((e, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / ORDER_EL.length; pos[e] = [C + R * Math.cos(a), C + R * Math.sin(a)]; });
+  let arrows = "", defs = "";
+  ORDER_EL.forEach(e => {
+    const col = META.element_glow[e];
+    defs += `<marker id="ah-${e}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${col}"/></marker>`;
+    (BEATS[e] || []).forEach(v => {
+      if (!pos[v]) return;
+      const [x1, y1] = pos[e], [x2, y2] = pos[v];
+      const dx = x2 - x1, dy = y2 - y1, d = Math.hypot(dx, dy), ux = dx / d, uy = dy / d;
+      const sx = x1 + ux * (NR + 4), sy = y1 + uy * (NR + 4), ex = x2 - ux * (NR + 7), ey = y2 - uy * (NR + 7);
+      // bend every arrow a little to its right, so A→B and B→A never sit on top of each other
+      const mx = (sx + ex) / 2 - uy * d * 0.13, my = (sy + ey) / 2 + ux * d * 0.13;
+      arrows += `<path class="arr" data-a="${e}" data-v="${v}" d="M${sx.toFixed(1)},${sy.toFixed(1)} Q${mx.toFixed(1)},${my.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}"
+        stroke="${col}" marker-end="url(#ah-${e})"/>`;
+    });
+  });
+  const nodes = ORDER_EL.map(e => {
+    const [x, y] = pos[e], v = META.elements[e];
+    return `<g class="node" data-e="${e}" tabindex="0"><circle cx="${x}" cy="${y}" r="${NR}" fill="#2f2850" stroke="${META.element_glow[e]}" stroke-width="3"/>
+      <text x="${x}" y="${y - 2}" text-anchor="middle" font-size="24">${v.icon}</text>
+      <text x="${x}" y="${y + 20}" text-anchor="middle" font-size="12" fill="#ece8fb">${esc(nm(v))}</text></g>`;
+  }).join("");
+  return `<svg class="wheel" viewBox="0 0 ${W} ${W}" role="img" aria-label="${esc(t("wheel"))}"><defs>${defs}</defs>
+    <g class="arrows">${arrows}</g>${nodes}</svg>`;
+}
+
+function showDuels() {
+  const el = e => META.elements[e] ? `${META.elements[e].icon} ${esc(nm(META.elements[e]))}` : "";
+  const rows = Object.keys(META.elements).map(e => {
+    const weak = Object.keys(BEATS).filter(a => BEATS[a].includes(e));
+    return `<tr><td><b>${el(e)}</b></td><td class="good">${(BEATS[e] || []).map(el).join(" · ")}</td><td class="bad">${weak.map(el).join(" · ")}</td></tr>`;
+  }).join("");
+  const rar = ["common", "uncommon", "rare", "legendary"].map(r => `<li><span>${r === "legendary" ? "👑 " + t("legendary") : t(r)}</span><b>${RARITY_POWER[r]}</b></li>`).join("");
+  $("#app").innerHTML = `
+    <section class="board howto"><h3>⚔️ ${t("duelsTab")}</h3><p class="hint">${t("duelIntro")}</p></section>
+    <h2>🎲 ${t("duelKinds")}</h2>
+    <div class="boards">
+      <div class="board rec"><h3>🤝 ${t("dFriendly")}</h3><div><code>!duel @name</code><br>${t("dFriendlyT")}</div></div>
+      <div class="board rec"><h3>✨ ${t("dDust")}</h3><div><code>!duel @name 50</code><br>${t("dDustT")}</div></div>
+      <div class="board rec"><h3>🐾 ${t("dCritter")}</h3><div><code>!duel @name #12 #5</code><br>${t("dCritterT")}</div></div>
+    </div>
+    <h2>💪 ${t("power")}</h2>
+    <div class="board"><p class="hint" style="margin-top:0">${t("powerT")}</p>
+      <div class="two"><div><h3>${t("rarity")}</h3><ul class="powlist">${rar}</ul></div>
+      <div><h3>${t("starsT")}</h3><ul class="powlist"><li><span>★ (${STAR_AT[0]}×)</span><b>+1</b></li><li><span>★★ (${STAR_AT[1]}×)</span><b>+2</b></li><li><span>★★★ (${STAR_AT[2]}×)</span><b>+3</b></li></ul>
+        <p class="hint">${t("starsNote")}</p></div></div>
+      <p class="hint">${t("notCount")}</p></div>
+    <h2>🌈 ${t("wheel")}</h2>
+    <div class="wheelbox"><div>${elementWheel()}<p class="hint" style="text-align:center">${t("wheelNote")}</p></div>
+      <div class="board"><table class="tbl eltbl"><thead><tr><th></th><th>💪 ${t("strongVs")}</th><th>💔 ${t("weakVs")}</th></tr></thead><tbody>${rows}</tbody></table>
+      <p class="hint">${t("noEl")}</p></div></div>`;
+  const svg = $(".wheel");
+  svg.querySelectorAll(".node").forEach(n => {
+    const on = () => { svg.classList.add("hl"); svg.querySelectorAll(".arr").forEach(a => a.classList.toggle("on", a.dataset.a === n.dataset.e || a.dataset.v === n.dataset.e)); };
+    const off = () => svg.classList.remove("hl");
+    n.addEventListener("mouseenter", on); n.addEventListener("focus", on); n.addEventListener("click", on);
+    n.addEventListener("mouseleave", off); n.addEventListener("blur", off);
+  });
+}
+
+// ------------------------------------------------------------------ rare moments: lucky streaks with their odds
+const P_SHINY = 1 / 256, P_LEG = 1 / 128, P_PLAIN = 0.7;     // same chances as the game
+function rareMoments() {
+  const out = [];
+  const isLeg = c => SPECIES[c.species].rarity === "legendary";
+  // how often each critter turns up in each habitat (from everything caught so far)
+  const freq = {}, habTotal = {};
+  DATA.players.forEach(p => p.list.forEach(c => { freq[c.habitat + "|" + c.species] = (freq[c.habitat + "|" + c.species] || 0) + 1; habTotal[c.habitat] = (habTotal[c.habitat] || 0) + 1; }));
+  const pSpecies = c => Math.max(0.01, (freq[c.habitat + "|" + c.species] || 1) / (habTotal[c.habitat] || 1));
+  DATA.players.forEach(p => {
+    const mine = p.list.filter(c => c.finder === p.name).sort((a, b) => a.num - b.num);
+    const add = (odds, text, c, extra) => out.push({ odds, text, c, who: p.name, date: c.date, extra });
+    const sh = [], lg = [];
+    mine.forEach((c, i) => { if (c.shiny) sh.push(i); if (isLeg(c)) lg.push(i); });
+    // shiny + legendary close together (or the same critter)
+    let best = null;
+    sh.forEach(i => lg.forEach(j => { const d = Math.abs(i - j); if (d <= 30 && (!best || d < best.d)) best = { d, i, j }; }));
+    if (best) {
+      const w = best.d + 1;
+      add(best.d === 0 ? 1 / (P_SHINY * P_LEG) : 1 / (w * w * P_SHINY * P_LEG), best.d === 0 ? t("rmShinyLegSame") : t("rmShinyLeg", best.d), mine[best.j]);
+    }
+    // two shinies / two legendaries close together
+    for (const [list, key, pr] of [[sh, "rmTwoShiny", P_SHINY], [lg, "rmTwoLeg", P_LEG]]) {
+      let d = null, at = 0;
+      for (let k = 1; k < list.length; k++) if (d === null || list[k] - list[k - 1] < d) { d = list[k] - list[k - 1]; at = list[k]; }
+      if (d !== null && d <= 40) add(1 / ((d + 1) * d / 2 * pr * pr), t(key, d), mine[at]);
+    }
+    // legendary in a double find: two finds in the same second that are not the first explore of the day (Well Rested)
+    const dbl = (p.skills.double || 0) * 1.5;
+    if (dbl > 0) {
+      const firstOfDay = new Set();
+      mine.forEach(c => { if (!firstOfDay.has(c.date)) firstOfDay.add(c.date + "|" + c.time); firstOfDay.add(c.date); });
+      const byTime = {};
+      mine.forEach(c => (byTime[c.time] = byTime[c.time] || []).push(c));
+      Object.values(byTime).forEach(g => {
+        if (g.length >= 2 && !firstOfDay.has(g[0].date + "|" + g[0].time) && g.some(isLeg))
+          add(1 / (dbl / 100 * P_LEG), t("rmDoubleLeg", p.skills.double, dbl.toLocaleString(LANG)), g.find(isLeg));
+      });
+    }
+    // fastest shiny
+    mine.filter(c => c.shiny && c.tries > 0 && c.tries <= 40).forEach(c => add(1 / (1 - Math.pow(1 - P_SHINY, c.tries)), t("rmFastShiny", c.tries), c));
+    // the same critter several times in a row (same habitat)
+    let run = 1;
+    for (let i = 1; i <= mine.length; i++) {
+      const c = mine[i], prev = mine[i - 1];
+      if (c && c.species === prev.species && c.habitat === prev.habitat) { run++; continue; }
+      if (run >= 3) add(1 / Math.pow(pSpecies(prev), run - 1), t("rmSame", run, nm(SPECIES[prev.species].name)), prev);
+      run = 1;
+    }
+    // one critter found many times in a row without any element (e.g. 8 plain rats)
+    const bySp = {};
+    mine.forEach(c => (bySp[c.species] = bySp[c.species] || []).push(c));
+    Object.values(bySp).forEach(list => {
+      let r = 0, bestR = 0, at = null;
+      list.forEach(c => { r = c.element ? 0 : r + 1; if (r > bestR) { bestR = r; at = c; } });
+      if (bestR >= 6) add(1 / Math.pow(P_PLAIN, bestR), t("rmPlain", bestR, nm(SPECIES[at.species].name)), at);
+    });
+  });
+  return out.filter(x => x.odds >= 20).sort((a, b) => b.odds - a.odds);
+}
+
+function showRare() {
+  const list = rareMoments().slice(0, 40);
+  const odds = o => t("oneIn", o >= 1e6 ? (o / 1e6).toLocaleString(LANG, { maximumFractionDigits: 1 }) + (LANG === "de" ? " Mio." : " million")
+    : Math.round(o).toLocaleString(LANG));
+  $("#app").innerHTML = `
+    <section class="board howto"><h3>🍀 ${t("rareTab")}</h3><p class="hint">${t("rareIntro")}</p></section>
+    <div class="rare">${list.map((x, i) => `<div class="rm${i < 3 ? " top" : ""}">${sprite(x.c.species, variantOf(x.c), { scale: 2, shiny: x.c.shiny })}
+      <div class="rm-t"><b>${plink(x.who)}</b> · ${esc(x.text)}<small>${esc(critterName(x.c))} · ${esc(x.date)}</small></div>
+      <div class="rm-o">${odds(x.odds)}</div></div>`).join("") || `<p class="empty">${t("rmNone")}</p>`}</div>`;
 }
 
 // ------------------------------------------------------------------ skill tree + duels
@@ -332,6 +586,7 @@ function showStats() {
       ${tile(fmt(P.length), t("players"))}${tile(Object.keys(bySp).length + "/" + ORDER.length, t("discovered"))}
       ${tile("✨ " + fmt(shinies.length), t("shiny"))}${tile("🐉 " + fmt(legend), t("legendary"))}
       ${tile(fmt(all.filter(c => c.element).length), t("elemental"))}${tile(fmt(P.reduce((a, p) => a + p.stardust, 0)), t("stardust"))}
+      ${P.some(p => berries(p)) ? tile("🍓 " + fmt(P.reduce((a, p) => a + berries(p), 0)), t("berries")) : ""}
     </div>
     <h2>🏅 ${t("records")}</h2>
     <div class="boards">
@@ -364,7 +619,8 @@ function playerStats(p) {
   const factor = exp > 0 ? p.shinyCount / exp : 0;
   const luckLine = p.shinyCount === 0 ? "" : factor >= 1.5 ? t("luckier", Math.round(factor).toLocaleString(LANG))
     : factor >= .67 ? t("luckAvg") : t("luckLess");
-  const elRows = Object.entries(META.elements).map(([e, v]) => [v.icon + " " + esc(nm(v)), byEl[e] || 0, META.element_glow[e]]);
+  const elRows = [["⚪ " + t("noneEl"), p.list.filter(c => !c.element).length, "#a59fc4"],
+    ...Object.entries(META.elements).map(([e, v]) => [v.icon + " " + esc(nm(v)), byEl[e] || 0, META.element_glow[e]])];
   return `<h2>📊 ${t("playerStats")}</h2>
     <div class="boards">
       ${`<div class="board rec"><h3>❤️ ${t("fav")}</h3><div>${fav ? `${esc(nm(SPECIES[fav[0]].name))} — <b>${fav[1]}×</b>` : t("none0")}</div></div>`}
