@@ -7,7 +7,7 @@
   On-screen catch animations for the Critters game.
   Streamlabs: Sources + > Browser Source > URL https://elundef.github.io/Critterdex/overlay.html, 1920 x 1080.
   Needs Streamer.bot's WebSocket server running (Servers/Clients > WebSocket Server, 127.0.0.1:8080, Auto Start).
-  URL options:  ?test=1  plays demo animations   ?found=0  only shinies + legendaries   ?ws=127.0.0.1:8080
+  URL options:  ?test=1  plays demo animations   ?show=0  no !show cards   ?found=0  only shinies + legendaries   ?ws=127.0.0.1:8080
                 ?corner=right  normal catches bottom right instead of bottom left
 -->
 <style>
@@ -66,6 +66,19 @@
   .note { position: relative; font-size: 28px; font-weight: 700; opacity: .9; margin-top: 4px; animation: fade .5s 1.1s both; }
   .shake { animation: shake .5s .15s both; }
   @keyframes shake { 20%, 60% { transform: translate(-10px, 4px); } 40%, 80% { transform: translate(10px, -4px); } }
+
+  /* ---------- !show #12: a viewer shows off one critter ---------- */
+  .show { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; animation: sout .5s ease-in var(--out) both; }
+  .show .dim { background: radial-gradient(circle, rgba(20,12,40,.15) 0, rgba(10,6,24,.6) 75%); }
+  .show .card { position: relative; display: flex; flex-direction: column; align-items: center; padding: 26px 60px 24px;
+    border-radius: 34px; background: rgba(36, 30, 56, .9); border: 5px solid var(--g, #8f7fd8);
+    box-shadow: 0 0 40px rgba(0,0,0,.5), 0 0 34px var(--g, transparent); animation: pop .7s cubic-bezier(.2, 1.5, .4, 1) both; }
+  .show .who { font-size: 34px; font-weight: 800; opacity: .9; }
+  .show .hero { margin: 6px 0 2px; animation: float 2.4s ease-in-out .8s infinite; }
+  .show .nm { font-size: 54px; font-weight: 900; line-height: 1.1; text-align: center; }
+  .show .nick { font-size: 36px; font-weight: 800; color: #ffd166; }
+  .show .meta { font-size: 28px; font-weight: 700; opacity: .85; margin-top: 4px; }
+  .show .stars { color: #ffd166; letter-spacing: 4px; }
 
   /* sparkles: 4-point pixel stars flying outward */
   .sp { position: absolute; left: 50%; top: 46%; width: 14px; height: 14px; background: var(--c);
@@ -144,9 +157,15 @@ function sparkles(n, colors) {
 // ---------- queue: one show at a time ----------
 const queue = [];
 let busy = false;
-function push(e) { if (e.critters === "found" && Q.get("found") === "0") return; queue.push(e); next(); }
-const T2 = { en: { gift: "{0} gifted {1}", trade: "TRADE!", duel: "DUEL!", wins: "{0} wins!", adv: "💥 element advantage" },
-             de: { gift: "{0} schenkt {1}", trade: "TAUSCH!", duel: "DUELL!", wins: "{0} gewinnt!", adv: "💥 Elementvorteil" } };
+function push(e) {
+  if (e.critters === "found" && Q.get("found") === "0") return;
+  if (e.critters === "show" && (Q.get("show") === "0" || queue.filter(x => x.critters === "show").length >= 3)) return;   // max 3 waiting
+  queue.push(e); next();
+}
+const T2 = { en: { gift: "{0} gifted {1}", trade: "TRADE!", duel: "DUEL!", wins: "{0} wins!", adv: "💥 element advantage",
+                   shows: "{0} shows off", buddy: "buddy", owns: "owns {0}×", legendary: "👑 legendary" },
+             de: { gift: "{0} schenkt {1}", trade: "TAUSCH!", duel: "DUELL!", wins: "{0} gewinnt!", adv: "💥 Elementvorteil",
+                   shows: "{0} zeigt", buddy: "Buddy", owns: "hat {0}×", legendary: "👑 legendär" } };
 const t2 = (lang, k, ...a) => (T2[lang] || T2.en)[k].replace(/\{(\d)\}/g, (_, i) => a[i]);
 const label = c => esc(c.name) + (c.nick ? ` “${esc(c.nick)}”` : "");
 
@@ -155,6 +174,19 @@ function showGift(e, el) {
   el.innerHTML = `${sprite(e.critter, 3)}<div><div class="who out">🎁 ${esc(t2(e.lang, "gift", e.from, e.to))}</div>
     <div class="big out">${label(e.critter)}</div></div>`;
   return 5000;
+}
+function showShow(e, el) {
+  const c = e.critter, g = GLOW[c.element] || (c.shiny ? "#ffe27a" : "");
+  el.className = "show";
+  el.style.cssText = "--out:6.1s;" + (g ? `--g:${g};` : "");
+  const meta = [`#${e.num}`, e.stars ? `<span class="stars">${"★".repeat(e.stars)}</span>` : "", c.rarity === "legendary" ? t2(e.lang, "legendary") : "",
+                e.buddy ? "🐾 " + t2(e.lang, "buddy") : "", e.count > 1 ? t2(e.lang, "owns", e.count) : ""].filter(Boolean).join(" · ");
+  el.innerHTML = `<div class="dim"></div>${c.shiny || c.rarity === "legendary" ? sparkles(18, ["#ffd166", "#fff2b0", "#ffffff"]) : ""}
+    <div class="card"><div class="who out">📺 ${esc(t2(e.lang, "shows", e.user))}</div>
+      <div class="hero">${sprite(c, 10)}</div>
+      <div class="nm out">${esc(c.name)}</div>${c.nick ? `<div class="nick out">“${esc(c.nick)}”</div>` : ""}
+      <div class="meta out">${meta}</div></div>`;
+  return 6600;
 }
 function showTrade(e, el) {
   el.className = "stage";
@@ -207,6 +239,7 @@ function next() {
   const el = document.createElement("div");
   let ms;
   if (e.critters === "gift") ms = showGift(e, el);
+  else if (e.critters === "show") ms = showShow(e, el);
   else if (e.critters === "trade") ms = showTrade(e, el);
   else if (e.critters === "duel") ms = showDuel(e, el);
   else if (e.critters === "legendary") {
@@ -249,7 +282,7 @@ function connect() {
   ws.onmessage = m => {
     let d; try { d = JSON.parse(m.data); } catch { return; }
     d = d && d.data && d.data.critters ? d.data : d;          // custom broadcasts may arrive wrapped in an event
-    if (d && ["found", "shiny", "legendary", "gift", "trade", "duel"].includes(d.critters)) push(d);
+    if (d && ["found", "shiny", "legendary", "gift", "trade", "duel", "show"].includes(d.critters)) push(d);
   };
   ws.onclose = () => setTimeout(connect, 3000);              // Streamer.bot not started yet: keep trying
 }
@@ -257,6 +290,8 @@ connect();
 
 if (Q.get("test")) {
   const demo = [
+    { critters: "show", user: "majus_nuss", num: 12, stars: 2, count: 11, buddy: true, lang: "en",
+      critter: { species: "cat", element: "flower", shiny: false, name: "🌸 Flower Cat", nick: "Mochi", rarity: "common" } },
     { critters: "found", user: "majus_nuss", species: "cat", element: "", shiny: false, name: "Cat", lang: "en" },
     { critters: "found", user: "lonosgames", species: "fox", element: "fire", shiny: false, name: "🔥 Fire Fox", lang: "en" },
     { critters: "shiny", user: "m4rlonvb", species: "otter", element: "", shiny: true, name: "✨ Otter", tries: 4, lang: "en" },
