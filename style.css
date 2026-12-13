@@ -36,6 +36,12 @@ h2 small { color: var(--dim); font-weight: 400; font-size: 14px; }
   background-position-x: 0; background-position-y: calc(-32px * var(--s) * var(--row));
   animation: walk 1.76s steps(8) infinite; position: relative; flex: none; }
 @keyframes walk { from { background-position-x: 0; } to { background-position-x: calc(-256px * var(--s)); } }
+/* 🎅 Christmas hat layer: same 8-frame walk as the critter, may stick out above the box */
+.spr .hat { position: absolute; left: 0; bottom: 0; width: calc(32px * var(--s)); height: calc(1px * var(--hh) * var(--s));
+  pointer-events: none; image-rendering: pixelated; background-repeat: no-repeat;
+  background-size: calc(256px * var(--s)) calc(1px * var(--hh) * var(--s) * 4);
+  background-position-y: calc(-1px * var(--hh) * var(--s) * var(--hr)); animation: walk 1.76s steps(8) infinite; }
+.spr.glow .hat { filter: none; }
 .spr.unknown { filter: brightness(0) opacity(.28); animation-play-state: paused; }
 .spr.glow { filter: drop-shadow(0 0 calc(1px * var(--s)) var(--g)) drop-shadow(0 0 calc(2.5px * var(--s)) var(--g)); }
 
@@ -436,3 +442,7 @@ button.tile.open { border-color: var(--accent); }
 @media (max-width: 560px) { .board .shop li { grid-template-columns: 1fr auto; } .board .shop li span { grid-column: 1 / -1; grid-row: 2; font-size: 13px; opacity: .8; } }
 .cmdgroup .cmds { grid-template-columns: 1fr; }
 @media (max-width: 560px) { .cmdgroup .cmds li { flex-direction: column; gap: 2px; } .cmds code { min-width: 0; } }
+
+/* Critter Swarm chip in the header */
+.swarmtag { margin-left: 6px; padding: 2px 10px; border-radius: 999px; background: rgba(120, 200, 255, .14); border: 1px solid rgba(120, 200, 255, .45); color: var(--text); text-decoration: none; animation: swarmPulse 2s ease-in-out infinite; }
+@keyframes swarmPulse { 50% { box-shadow: 0 0 10px rgba(120, 200, 255, .55); } }

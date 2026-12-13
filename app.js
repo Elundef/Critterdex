@@ -87,7 +87,10 @@ const RARITY_POWER = { common: 1, uncommon: 2, rare: 3, legendary: 5 };
 const nm = o => o[LANG] || o.en;
 
 const SPECIES = {}, ORDER = [];
-function sprite(species, variant = "normal", { scale = 3, shiny = false, unknown = false } = {}) {
+// Christmas hats: 1 = red (1 in 16), 2-4 = the rare colours (1 in 64)
+const HAT_COLORS = ["red", "blue", "pink", "cyan"];
+const HAT_NAMES = { red: ["red", "rote"], blue: ["blue", "blaue"], pink: ["pink", "pinke"], cyan: ["cyan", "türkise"] };
+function sprite(species, variant = "normal", { scale = 3, shiny = false, unknown = false, xmas = false } = {}) {
   const glow = META.element_glow[variant];
   const cls = ["spr", shiny ? "shiny" : "", unknown ? "unknown" : "", glow && !unknown ? "glow" : ""].join(" ");
   const row = Math.max(0, META.sprite_rows.indexOf(variant));
@@ -98,6 +101,11 @@ function sprite(species, variant = "normal", { scale = 3, shiny = false, unknown
     const n = glow ? 9 : 0;
     for (let i = 0; i < n; i++) fx += `<i class="pt" style="--i:${i};--x:${(i * 29 + species.length * 11) % 84 + 4}%"></i>`;
     if (shiny) for (let i = 0; i < 4; i++) fx += `<i class="tw" style="--i:${i};--x:${[12, 78, 20, 70][i]}%;--y:${[18, 26, 72, 64][i]}%"></i>`;
+  }
+  // 🎅 Christmas critters wear their hat as a layer on top (it may stick out above the box)
+  if (xmas && !unknown) {
+    const hr = Math.max(0, (META.hat_colors || HAT_COLORS).indexOf(xmas === true ? "red" : xmas));
+    fx += `<i class="hat" style="--hr:${hr};--hh:${32 + (META.hat_headroom || 12)};background-image:url('sprites/hats/${species}.png')"></i>`;
   }
   return `<div class="${cls}${fxCls}" style="--s:${scale};--row:${row};--rows:${META.sprite_rows.length};${glow ? `--g:${glow};` : ""}background-image:url('sprites/${species}.png')">${fx}</div>`;
 }
@@ -110,7 +118,7 @@ const lookMatch = (c, look) => look === "shiny" ? c.shiny : look === "normal" ? 
 function critterName(c) {
   const sp = nm(SPECIES[c.species].name);
   const el = c.element ? META.elements[c.element].icon + " " + nm(META.elements[c.element]) + (LANG === "de" ? "-" : " ") : "";
-  return (c.shiny ? "✨ Shiny " : "") + el + sp;
+  return (c.xmas ? "🎅 " : "") + (c.shiny ? "✨ Shiny " : "") + el + sp;
 }
 
 // On GitHub Pages (<owner>.github.io/<repo>/) the live data lives on the repo's "data" branch, uploaded by Streamer.bot.
@@ -140,12 +148,13 @@ async function load() {
   }
   if (!DATA) DATA = { players: [], updated: null };
   DATA.players.forEach(p => {
-    p.list = p.critters.map(([num, species, element, shiny, finder, date, habitat, nick, fx]) =>
-      ({ num, species, element, shiny: !!shiny, tries: shiny || 0, finder, time: date, date: String(date).slice(0, 10), habitat, nick: nick || "", fx: fx || "" }))
+    p.list = p.critters.map(([num, species, element, shiny, finder, date, habitat, nick, fx, xmas]) =>
+      ({ num, species, element, shiny: !!shiny, tries: shiny || 0, finder, time: date, date: String(date).slice(0, 10), habitat, nick: nick || "", fx: fx || "", xmas: xmas ? HAT_COLORS[xmas - 1] || "red" : false }))
       .filter(c => SPECIES[c.species]);
     IDX = null;
     p.speciesSet = new Set(p.list.map(c => c.species));
     p.shinyCount = p.list.filter(c => c.shiny).length;
+    p.xmasCount = p.list.filter(c => c.xmas).length;
     p.skills = p.skills || {};
     // duel: [date, opponent, won, score, stake, mine, theirs, advantage]; critters as "species/element/shiny/nick"
     const cr = s => { const [species, element, shiny, nick] = String(s).split("/"); return { species, element: element || "", shiny: shiny === "1", nick: nick || "" }; };
@@ -157,6 +166,12 @@ async function load() {
   HID = new Set(DATA.players.filter(p => p.hidden).map(p => p.name));
   $("#players").innerHTML = DATA.players.map(p => `<option value="${esc(p.name)}">`).join("");
   route();
+}
+
+// a Critter Swarm running right now (from the last upload)
+function swarmNow() {
+  const s = DATA && DATA.swarm;
+  return s && SPECIES[s.species] && new Date(s.until) > new Date() ? s : null;
 }
 
 function header() {
@@ -173,7 +188,9 @@ function header() {
   const howNav = document.querySelector('[data-nav][href="#howto"]');
   if (howNav) howNav.textContent = "❓ " + L("How to play", "So geht's");
   const h = META.habitats[DATA.habitat];
-  $("#habitat").innerHTML = h ? `<a href="#habitats">${t("now")} <b>${h.icon} ${esc(nm(h))}</b></a>` : "";
+  const sw = swarmNow();
+  $("#habitat").innerHTML = (h ? `<a href="#habitats">${t("now")} <b>${h.icon} ${esc(nm(h))}</b></a>` : "")
+    + (sw ? ` <a href="#habitats" class="swarmtag" title="${esc(L("Critter Swarm: every !explore has a 50% chance of a bonus critter", "Critter-Schwarm: jedes !explore hat 50 % Chance auf einen Bonus-Critter"))}">🌀 <b>${esc(nm(SPECIES[sw.species].name))}</b> ${esc(L("swarm", "Schwarm"))}</a>` : "");
   $("#updated").textContent = DATA.updated ? t("updated", new Date(DATA.updated).toLocaleString(LANG)) : "";
 }
 
@@ -262,6 +279,9 @@ function showHowto() {
       <li>👑 ${L("Each habitat has its own legendary, 1 in 128 per critter found there.", "Jeder Lebensraum hat seinen eigenen Legendären, 1 zu 128 pro Critter dort.")} <a href="#habitats">${L("All chances →", "Alle Chancen →")}</a></li>
       <li>★ ${L(`Find the same critter ${STAR_AT[0]}, ${STAR_AT[1]} and ${STAR_AT[2]} times for stars: they make it stronger in duels.`, `Finde denselben Critter ${STAR_AT[0]}-, ${STAR_AT[1]}- und ${STAR_AT[2]}-mal für Sterne: sie machen ihn in Duellen stärker.`)} <a href="#duels">${L("Duels →", "Duelle →")}</a></li>
       <li>🎁 ${L("Every element gives its buddy a perk, legendaries a special one.", "Jedes Element gibt seinem Buddy einen Bonus, Legendäre einen besonderen.")} <a href="#perks">${L("Perks →", "Boni →")}</a></li>
+      <li>👀 ${L("Lurker's Dust: once you've played, you get +5 Stardust every 10 minutes you're in chat while live, even without typing. The skill makes it 10.", "Zuschauerstaub: Wenn du schon gespielt hast, bekommst du +5 Sternenstaub alle 10 Minuten im Chat während des Streams, auch ohne zu schreiben. Der Skill macht 10 daraus.")}</li>
+      <li>🌀 ${L("Critter Swarm: now and then (and on every raid) one critter swarms for 10 minutes. Every !explore then has a 50% chance of a bonus one, on top of your normal find.", "Critter-Schwarm: ab und zu (und bei jedem Raid) schwärmt ein Critter 10 Minuten lang. Jedes !explore hat dann 50 % Chance auf einen Bonus-Critter, zusätzlich zum normalen Fund.")}</li>
+      <li>🎅 ${L("Christmas: from 1 to 26 December, 1 in 16 critters you find wears a Santa hat. 1 in 64 gets a rare blue, pink or cyan hat instead.", "Weihnachten: vom 1. bis 26. Dezember trägt 1 von 16 gefundenen Crittern eine Weihnachtsmütze. 1 von 64 bekommt stattdessen eine seltene blaue, pinke oder türkise Mütze.")}</li>
     </ul></div>`;
 }
 
@@ -318,7 +338,7 @@ function showPlayer(name) {
 
   $("#app").innerHTML = `
     <section class="profile">
-      <div>${buddy ? sprite(buddy.species, variantOf(buddy), { scale: 5, shiny: buddy.shiny }) : sprite("fox", "normal", { scale: 5, unknown: true })}</div>
+      <div>${buddy ? sprite(buddy.species, variantOf(buddy), { scale: 5, shiny: buddy.shiny, xmas: buddy.xmas }) : sprite("fox", "normal", { scale: 5, unknown: true })}</div>
       <div><h1>${esc(crowned(p.name))}</h1>
         <div class="buddy-note">${buddy ? `🐾 ${t("buddy")}: ${buddy.nick ? `<b>“${esc(buddy.nick)}”</b> · ` : ""}${esc(critterName(buddy))} (#${buddy.num})` : t("nobuddy")}</div>
         ${buddy ? `<div class="buddy-perk">${buddyPerk(buddy)}</div>` : ""}
@@ -387,7 +407,7 @@ function openPop(btn, p) {
   const rows = list.map(([k, l], i) => {
     const c = l[0], nick = l.filter(x => x.nick).map(x => "“" + x.nick + "”");
     const isLook = look && l.some(x => lookMatch(x, look));
-    return `<button class="pk${c.shiny ? " isshiny" : ""}${i === lookIdx ? " sel" : ""}" data-i="${i}" title="${esc(l.map(x => "#" + x.num).join(", "))}">${sprite(s, variantOf(c), { scale: 2, shiny: c.shiny })}
+    return `<button class="pk${c.shiny ? " isshiny" : ""}${i === lookIdx ? " sel" : ""}" data-i="${i}" title="${esc(l.map(x => "#" + x.num).join(", "))}">${sprite(s, variantOf(c), { scale: 2, shiny: c.shiny, xmas: c.xmas })}
       <b>${l.length}×</b><span>${isLook ? `<em class="lk">🎨 ${esc(t("lookShown"))}</em>` : ""}${esc(labelOf(c))}${nick.length ? `<small>${esc(nick.slice(0, 3).join(", "))}</small>` : ""}</span></button>`;
   }).join("");
   const habs = (sp.habitats || []).map(h => META.habitats[h] ? META.habitats[h].icon + " " + esc(nm(META.habitats[h])) : "").join(" · ");
@@ -408,7 +428,7 @@ function openPop(btn, p) {
   const show = i => {
     const c = list[i][1][0];
     POP.cur = c;
-    el.querySelector(".pop-stage").innerHTML = sprite(s, variantOf(c), { scale: 6, shiny: c.shiny });
+    el.querySelector(".pop-stage").innerHTML = sprite(s, variantOf(c), { scale: 6, shiny: c.shiny, xmas: c.xmas });
     el.querySelector(".pop-kind").textContent = labelOf(c);
     el.querySelectorAll(".pk").forEach(b => b.classList.toggle("sel", +b.dataset.i === i));
   };
@@ -496,7 +516,7 @@ function showHabitats() {
          : `🔁 ${esc(L(`comes up about 1 in ${Math.round(normal * 13 / 12)} changes`, `kommt etwa bei jedem ${Math.round(normal * 13 / 12)}. Wechsel`))}`,
     ].filter(Boolean).map(f => `<li>${f}</li>`).join("");
     return `<div class="board hab${sf ? " wide" : ""}${h === now ? " now" : ""}" id="hab-${h}"><h3>${v.icon} ${esc(nm(v))}${h === now ? ` <em class="nowtag">${esc(L("now", "jetzt"))}</em>` : ""}</h3>
-      <ul class="habfacts">${facts}</ul>
+      <ul class="habfacts">${facts}${h === now && swarmNow() ? `<li>🌀 <b>${esc(L("Critter Swarm: ", "Critter-Schwarm: ") + nm(SPECIES[swarmNow().species].name))}</b> ${esc(L("until", "bis"))} ${new Date(swarmNow().until).toLocaleTimeString(LANG, { hour: "2-digit", minute: "2-digit" })}</li>` : ""}</ul>
       <div class="habnums"><div><b>${fmt(here.length)}</b><small>${L("finds here", "Funde hier")}</small></div><div><b>${seen.size}/${list.length}</b><small>${L("species seen here", "Arten hier gesehen")}</small></div><div><b>${pct(here.length, all.length || 1)}</b><small>${L("of all finds", "aller Funde")}</small></div></div>
       <h4>🌈 ${L("Element per critter", "Element pro Critter")}</h4><div class="els">${els}</div>
       <h4>🎲 ${L("Chance per critter found", "Chance pro gefundenem Critter")}</h4>
@@ -513,6 +533,7 @@ function showHabitats() {
         <li>🔮 ${L("Will-o'-Wisp as buddy: legendaries 1 in 100 instead of 1 in 128", "Irrlicht als Buddy: Legendäre 1 zu 100 statt 1 zu 128")}</li>
         <li>🌱 ${L("First explore after a habitat change: more critters with an element (45% instead of 30%)", "Erste Erkundung nach einem Wechsel: mehr Critter mit Element (45% statt 30%)")}</li>
         <li>😴 ${L("First explore of a stream finds 2 critters", "Erste Erkundung eines Streams findet 2 Critter")}</li>
+        <li>🌀 ${L("Critter Swarm (now and then, and on raids): a bonus critter of one species, 50% per explore for 10 minutes. Nobody's odds go down.", "Critter-Schwarm (ab und zu und bei Raids): ein Bonus-Critter einer Art, 50 % pro Erkundung für 10 Minuten. Niemandes Chancen sinken.")}</li>
       </ul></section>
     <div class="habgrid">${order.map(x => x[1]).join("")}</div>`;
 }
@@ -687,7 +708,7 @@ function showRare() {
     : Math.round(o).toLocaleString(LANG));
   $("#app").innerHTML = `
     <section class="board howto"><h3>🍀 ${t("rareTab")}</h3><p class="hint">${t("rareIntro")}</p></section>
-    <div class="rare">${list.map((x, i) => `<div class="rm${i < 3 ? " top" : ""}">${sprite(x.c.species, variantOf(x.c), { scale: 2, shiny: x.c.shiny })}
+    <div class="rare">${list.map((x, i) => `<div class="rm${i < 3 ? " top" : ""}">${sprite(x.c.species, variantOf(x.c), { scale: 2, shiny: x.c.shiny, xmas: x.c.xmas })}
       <div class="rm-t"><b>${plink(x.who)}</b> · ${esc(x.text)}<small>${esc(critterName(x.c))} · ${esc(x.date)}</small></div>
       <div class="rm-o">${odds(x.odds)}</div></div>`).join("") || `<p class="empty">${t("rmNone")}</p>`}</div>`;
 }
@@ -728,7 +749,7 @@ function duelHistory(p) {
   const L = p.duelList;
   if (!L.length) return "";
   const won = L.filter(d => d.won).length;
-  const mini = c => sprite(c.species, variantOf(c), { scale: 1.5, shiny: c.shiny });
+  const mini = c => sprite(c.species, variantOf(c), { scale: 1.5, shiny: c.shiny, xmas: c.xmas });
   const cname = c => (c.nick ? `“${esc(c.nick)}” ` : "") + esc(critterName(c));
   const stake = s => s === "friendly" ? t("friendly") : s.startsWith("dust:") ? t("stakeDust", fmt(s.slice(5))) : t("stakeCritter", esc(s.slice(8)));
   const rows = L.map(d => `<div class="duel ${d.won ? "w" : "l"}">
@@ -800,7 +821,7 @@ function showStats() {
       ${rec("📦 " + t("hoarder"), hoard && `${plink(hoard.p)}: <b>${fmt(hoard.n)}×</b> ${esc(nm(SPECIES[hoard.s].name))}`)}
     </div>
     <h2>✨ ${t("hall")} <small>${fmt(shinies.length)}</small></h2>
-    <div class="list">${shinies.map(c => `<div class="item isshiny">${sprite(c.species, variantOf(c), { scale: 2, shiny: true })}
+    <div class="list">${shinies.map(c => `<div class="item isshiny">${sprite(c.species, variantOf(c), { scale: 2, shiny: true, xmas: c.xmas })}
       <div><div class="t">${esc(critterName(c))}</div><div class="m">${plink(c.finder)} · ${esc(c.date)}${c.tries ? ` · <b>${fmt(c.tries)}</b> ${t("tries")}` : ""}</div></div></div>`).join("") || `<p class="empty">${t("nodata")}</p>`}</div>
     <h2>📈 ${t("activity")}</h2>
     <div class="board"><div class="days">${days.map(d => `<div class="day" title="${esc(d)}: ${fmt(byDay[d])}"><i style="height:${100 * byDay[d] / dmax}%"></i><small>${d.slice(8)}</small></div>`).join("")}</div></div>
@@ -823,7 +844,7 @@ function nerdStats(P) {
   const ms = c => Date.parse(c.time);
   const rare = s => SPECIES[s].rarity;
   const elName = e => e ? META.elements[e].icon + " " + esc(nm(META.elements[e])) : "⚪ " + t("normal");
-  const crit = c => `${sprite(c.species, variantOf(c), { scale: 1, shiny: c.shiny })} ${esc(critterName(c))}`;
+  const crit = c => `${sprite(c.species, variantOf(c), { scale: 1, shiny: c.shiny, xmas: c.xmas })} ${esc(critterName(c))}`;
   const when = c => new Date(ms(c)).toLocaleString(loc, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   const box = (title, body, wide) => `<div class="board nerd${wide ? " wide" : ""}"><h3>${title}</h3>${body}</div>`;
   const kv = rows => `<table class="tbl kv"><tbody>${rows.filter(Boolean).map(([k, v]) => `<tr><td>${k}</td><td class="r">${v}</td></tr>`).join("")}</tbody></table>`;
@@ -1015,7 +1036,7 @@ function renderList(p) {
     || (f.startsWith("sp:") && c.species === f.slice(3))).slice().reverse();
   $("#list").innerHTML = rows.slice(0, SHOWN).map(c => {
     const h = META.habitats[c.habitat];
-    return `<div class="item ${c.shiny ? "isshiny" : ""}" data-num="${c.num}" tabindex="0">${sprite(c.species, variantOf(c), { scale: 2, shiny: c.shiny })}
+    return `<div class="item ${c.shiny ? "isshiny" : ""}" data-num="${c.num}" tabindex="0">${sprite(c.species, variantOf(c), { scale: 2, shiny: c.shiny, xmas: c.xmas })}
       <div><div class="t"><em>#${c.num}</em>${esc(critterName(c))}${c.nick ? ` <b class="nick">“${esc(c.nick)}”</b>` : ""}${ogChip(c)}</div>
       <div class="m">${t("foundby")} ${c.finder === "-" ? t("deletedPlayer") : esc(c.finder)} · ${esc(c.date)}${h ? " · " + h.icon + " " + esc(nm(h)) : ""}</div></div></div>`;
   }).join("") || `<p class="empty">${t("none")}</p>`;
@@ -1076,7 +1097,11 @@ const FX = {
   phoenix: ["🔥", "Phoenix Chick: ×3 Stardust", "Phönixküken: ×3 Sternenstaub"],
   whale: ["🐋", "Star Whale: ×2 Stardust", "Sternenwal: ×2 Sternenstaub"],
   paint: ["🎨", "painted! It was plain, the Graffiti Chameleon gave it its element", "bemalt! Er war schlicht, das Graffiti-Chamäleon gab ihm sein Element"],
-  new: ["🆕", "first of its kind for the finder", "der erste seiner Art für den Finder"] };
+  new: ["🆕", "first of its kind for the finder", "der erste seiner Art für den Finder"],
+  swarm: ["🌀", "Swarm bonus: an extra critter from the Critter Swarm", "Schwarm-Bonus: ein Extra-Critter aus dem Critter-Schwarm"],
+  swarmon: ["🌀", "a Critter Swarm was going on", "ein Critter-Schwarm war gerade los"],
+  xmas: ["🎅", "Christmas look: 1 in 16, only 1–26 December", "Weihnachts-Look: 1 zu 16, nur 1.–26. Dezember"],
+  xmasrare: ["🎅", "Rare Christmas hat: 1 in 64, only 1–26 December", "Seltene Weihnachtsmütze: 1 zu 64, nur 1.–26. Dezember"] };
 const fxLine = (k, extra) => `<li><span>${FX[k][0]}</span>${esc(L(FX[k][1], FX[k][2]))}${extra || ""}</li>`;
 function ago(ms) {
   const m = Math.floor(ms / 60000), h = Math.floor(m / 60), d = Math.floor(h / 24);
@@ -1103,6 +1128,7 @@ function openCard(it, c, p) {
     if (has("lure")) eff.push(fxLine("lure"));
     else if (fx.lureon) eff.push(`<li><span>🧲</span>${esc(L("Lure active", "Köder aktiv"))} (${META.elements[fx.lureon] ? META.elements[fx.lureon].icon + " " + esc(nm(META.elements[fx.lureon])) : ""})</li>`);
     ["bait", "charm", "paint", "burst", "phoenix", "whale", "new"].forEach(k => has(k) && eff.push(fxLine(k)));
+    if (c.xmas) eff.push(c.xmas === "red" ? fxLine("xmas") : fxLine("xmasrare", ` (${esc(L(HAT_NAMES[c.xmas][0], HAT_NAMES[c.xmas][1]))})`));
     if (fx.star) eff.push(`<li><span>⭐</span>${esc(L("reached", "erreichte"))} ${"★".repeat(+fx.star)}</li>`);
   } else {
     const n = g.length, rested = c.restedGuess, extra = n - (rested ? 2 : 1);
@@ -1129,7 +1155,7 @@ function openCard(it, c, p) {
     [L("Rarity", "Seltenheit"), rarityLabel(sp.rarity) + (c.shiny ? ` · ✨ Shiny${c.tries ? ` ${L("after", "nach")} <b>${fmt(c.tries)}</b> ${t("tries")}` : ""}` : "")],
     [L("Element", "Element"), c.element ? META.elements[c.element].icon + " " + esc(nm(META.elements[c.element])) : t("normal")],
     pos ? [L("Find", "Fund"), `${pos.split("/")[0]} ${L("of", "von")} ${pos.split("/")[1]} ${L("in one explore", "in einer Erkundung")}`] : null,
-    together.length ? [L("Found together with", "Zusammen gefunden mit"), together.map(x => `${sprite(x.species, variantOf(x), { scale: 1, shiny: x.shiny })} ${esc(critterName(x))}`).join(", ")] : null,
+    together.length ? [L("Found together with", "Zusammen gefunden mit"), together.map(x => `${sprite(x.species, variantOf(x), { scale: 1, shiny: x.shiny, xmas: x.xmas })} ${esc(critterName(x))}`).join(", ")] : null,
     buddy ? [L("Buddy at the time", "Buddy damals"), buddy] : null,
     fx.dust ? [L("Stardust from this explore", "Sternenstaub dieser Erkundung"), "✨ " + fx.dust] : null,
     [L("Finder's find no.", "Fund Nr. des Finders"), "#" + (fx.exp ? fmt(+fx.exp) + " " + L("(explore)", "(Erkundung)") : fmt(c.nthFind))],
@@ -1138,7 +1164,7 @@ function openCard(it, c, p) {
   ].filter(Boolean);
   const el = document.createElement("div");
   el.className = "card";
-  el.innerHTML = `<div class="card-big"><div class="pop-stage">${sprite(c.species, variantOf(c), { scale: 5, shiny: c.shiny })}</div>
+  el.innerHTML = `<div class="card-big"><div class="pop-stage">${sprite(c.species, variantOf(c), { scale: 5, shiny: c.shiny, xmas: c.xmas })}</div>
       <b>${esc(critterName(c))}${ogChip(c)}</b>${c.nick ? `<span class="nick">“${esc(c.nick)}”</span>` : ""}<small>#${c.num} · ${plink(c.owner)}</small>
       <button class="pop-zoom">⤢ ${t("enlarge")}</button></div>
     <div class="card-info"><button class="pop-x" aria-label="close">✕</button>
