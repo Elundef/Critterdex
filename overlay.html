@@ -7,7 +7,7 @@
   On-screen catch animations for the Critters game.
   Streamlabs: Sources + > Browser Source > URL https://elundef.github.io/Critterdex/overlay.html, 1920 x 1080.
   Needs Streamer.bot's WebSocket server running (Servers/Clients > WebSocket Server, 127.0.0.1:8080, Auto Start).
-  URL options:  ?test=1  plays demo animations   ?show=0  no !show cards   ?found=0  only shinies + legendaries   ?ws=127.0.0.1:8080
+  URL options:  ?test=1  plays demo animations   ?show=0  no !show cards   ?found=0  only shinies + legendaries   ?ws=127.0.0.1:8080   ?sound=0  no sounds   ?sound=celeste  Streamer.bot plays its local files   ?soundtest=1  buttons to try every sound ?vol=0.5  volume (0.1 … 1, default 0.35)
                 ?corner=right  normal catches bottom right instead of bottom left
 -->
 <style>
@@ -148,9 +148,32 @@
   .toast .tag { font-size: 18px; font-weight: 800; color: #ffe27a; }
 
   /* ---------- 🌈 holo / 📼 retro / 👻 ghost: their own centre show ---------- */
-  .stage.holo .title { background: linear-gradient(90deg, #ff5e7e, #ffd05e, #6eff9a, #5ec8ff, #c27eff, #ff5e7e); background-size: 300% 100%;
-    -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 4px 0 #1a1430);
-    animation: drop .6s cubic-bezier(.2, 1.5, .4, 1) .45s both, rainbow 2s linear infinite; }
+  /* 🌈 holo: the critter on a holographic trading card that tilts in the light */
+  .stage.holo .dim { background: radial-gradient(circle, rgba(36, 20, 66, .45) 0, rgba(10, 6, 24, .8) 70%); }
+  .stage.holo .prism { position: absolute; width: 1500px; height: 1500px; left: 50%; top: 50%; margin: -750px 0 0 -750px;
+    background: conic-gradient(#ff5e7e, #ffd05e, #6eff9a, #5ec8ff, #c27eff, #ff5e7e); opacity: .22; mix-blend-mode: screen;
+    -webkit-mask: radial-gradient(circle, #000 0, transparent 50%); mask: radial-gradient(circle, #000 0, transparent 50%);
+    animation: spin 16s linear infinite, fade 1.2s both; }
+  .stage.holo .hero { perspective: 900px; }
+  .holo-card { position: relative; padding: 34px 40px 26px; border-radius: 26px; border: 6px solid transparent;
+    background: linear-gradient(160deg, #2a1f4a, #17112b) padding-box,
+                linear-gradient(90deg, #ff5e7e, #ffd05e, #6eff9a, #5ec8ff, #c27eff, #ff5e7e) border-box;
+    background-size: 100% 100%, 300% 100%;
+    box-shadow: 0 0 40px rgba(194, 126, 255, .45), 0 18px 40px rgba(0, 0, 0, .5);
+    animation: htilt 4s ease-in-out infinite, hborder 3s linear infinite; }
+  @keyframes hborder { to { background-position: 0 0, 300% 0; } }
+  .holo-card .foil { position: absolute; inset: 0; border-radius: 26px; pointer-events: none; mix-blend-mode: screen; opacity: .22;
+    background: repeating-linear-gradient(115deg, #ff5e7e 0, #ffd05e 40px, #6eff9a 80px, #5ec8ff 120px, #c27eff 160px, #ff5e7e 200px);
+    background-size: 400px 100%; animation: foil 4s ease-in-out infinite; }
+  .holo-card .glare { position: absolute; inset: 0; border-radius: 26px; pointer-events: none; mix-blend-mode: screen;
+    background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, .55) 49%, transparent 60%); background-size: 260% 100%;
+    animation: glare 4s ease-in-out infinite; }
+  @keyframes htilt { 0%, 100% { transform: rotateY(-16deg) rotateX(4deg); } 50% { transform: rotateY(16deg) rotateX(-4deg); } }
+  @keyframes foil { 0%, 100% { background-position: 0 0; } 50% { background-position: 200px 0; } }
+  @keyframes glare { 0%, 100% { background-position: 110% 0; } 50% { background-position: -10% 0; } }
+  .stage.holo .title { display: flex; align-items: center; gap: 22px; }
+  .stage.holo .title .ht { display: inline-block; text-shadow: none; filter: drop-shadow(0 4px 0 #1a1430) drop-shadow(0 0 12px rgba(255, 255, 255, .5)); background: linear-gradient(90deg, #ff5e7e, #ffd05e, #6eff9a, #5ec8ff, #c27eff, #ff5e7e);
+    background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: rainbow 2s linear infinite; }
   .stage.retro .dim { background: rgba(15, 56, 15, .78); }
   .stage.retro .lcd { position: absolute; inset: 0; pointer-events: none; opacity: .35;
     background: repeating-linear-gradient(0deg, rgba(0,0,0,.5) 0 2px, transparent 2px 6px), repeating-linear-gradient(90deg, rgba(0,0,0,.3) 0 2px, transparent 2px 6px); }
@@ -262,7 +285,7 @@ const LOOK = { tiny: "🔍", giant: "🐘", retro: "📼", holo: "🌈", ghost: 
 const modsOf = e => String(e.mods || "").split(",").filter(m => LOOK[m]);
 function sprite(e, scale) {
   const v = e.element || (e.shiny ? "shiny" : "normal");
-  const g = GLOW[e.element] || (e.shiny ? "#ffe27a" : "");
+  const g = GLOW[e.element] || "";                     // only elements glow (like on the website)
   const url = `sprites/${encodeURIComponent(e.species)}.png`, mods = modsOf(e);
   let inner = "";
   if (e.xmas) inner += `<i class="hat" style="--hr:${Math.max(0, HATS.indexOf(e.hat || "red"))};--hh:44;background-image:url('sprites/hats/${encodeURIComponent(e.species)}.png')"></i>`;
@@ -326,8 +349,17 @@ function showGift(e, el) {
     <div class="big out">${label(e.critter)}</div></div>`;
   return 5000;
 }
+// 😊 personality + favourite food lists (the bot sends the numbers with !show)
+let LORE = null;
+fetch("critters.json").then(r => r.json()).then(m => LORE = m).catch(() => {});
+function traitText(c, lang) {
+  const pe = LORE && (LORE.personalities || [])[c.personality], fo = LORE && (LORE.foods || [])[c.food];
+  if (!pe || !fo) return "";
+  const de = lang === "de";
+  return `😊 ${de ? pe.de : pe.en} · ${de ? "liebt" : "loves"} ${fo.icon} ${de ? fo.de : fo.en}`;
+}
 function showShow(e, el) {
-  const c = e.critter, g = GLOW[c.element] || (c.shiny ? "#ffe27a" : "");
+  const c = e.critter, g = GLOW[c.element] || "", tr = traitText(c, e.lang);
   el.className = "show";
   el.style.cssText = "--out:6.1s;" + (g ? `--g:${g};` : "");
   const meta = [`#${e.num}`, e.stars ? `<span class="stars">${"★".repeat(e.stars)}</span>` : "", c.rarity === "legendary" ? t2(e.lang, "legendary") : "",
@@ -336,7 +368,7 @@ function showShow(e, el) {
     <div class="card"><div class="who out">📺 ${esc(t2(e.lang, "shows", e.user))}</div>
       <div class="hero">${sprite(c, 10)}</div>
       <div class="nm out">${esc(c.name)}</div>${c.nick ? `<div class="nick out">“${esc(c.nick)}”</div>` : ""}
-      <div class="meta out">${meta}</div></div>`;
+      <div class="meta out">${meta}</div>${tr ? `<div class="meta out">${esc(tr)}</div>` : ""}</div>`;
   return 6600;
 }
 function showTrade(e, el) {
@@ -395,7 +427,8 @@ function next() {
   else if (e.critters === "show") ms = showShow(e, el);
   else if (e.critters === "trade") ms = showTrade(e, el);
   else if (e.critters === "duel") ms = showDuel(e, el);
-  else if (e.critters === "legendary") {
+  // the rarest look picks the show: glitch 1/4096 > holo 1/2048 > ghost 1/1024 > retro 1/512 > shiny 1/256 > legendary 1/128
+  else if (e.critters === "legendary" && !mods.some(m => ["holo", "retro", "ghost"].includes(m))) {
     ms = e.shiny ? 12000 : 9500;                       // a shiny legendary (~1 in 33,000) gets a longer show
     el.className = "stage shake";
     el.style.cssText = `--c1:${e.shiny ? "#ffd166" : "#ffe9a8"};--out:${(ms - 600) / 1000}s`;
@@ -405,7 +438,7 @@ function next() {
       <div class="title leg">${e.shiny ? "✨ " + t(lang, "shinyleg") + " ✨" : "👑 " + t(lang, "legendary")}</div>
       <div class="sub out">${esc(e.user)} · ${esc(e.name)}</div>
       <div class="note out">${e.shiny ? "✨ " + t(lang, "tries", e.tries) : t(lang, "legnote")}</div>`;
-  } else if (e.critters === "shiny") {
+  } else if (e.critters === "shiny" && !mods.some(m => ["holo", "retro", "ghost"].includes(m))) {
     ms = 7500;
     el.className = "stage";
     el.style.cssText = `--c1:#ffd166;--out:${(ms - 600) / 1000}s`;
@@ -416,13 +449,13 @@ function next() {
       <div class="sub out">${esc(e.user)} · ${esc(e.name)}</div>
       <div class="note out">${e.tries ? t(lang, "tries", e.tries) : ""}</div>`;
   } else if (mods.some(m => ["holo", "retro", "ghost"].includes(m))) {
-    const m = ["ghost", "retro", "holo"].find(x => mods.includes(x));   // the rarest one picks the show
+    const m = ["holo", "ghost", "retro"].find(x => mods.includes(x));   // the rarest one picks the show
     ms = 7000;
     el.className = "stage " + m;
     el.style.cssText = `--c1:${{ holo: "#ffd05e", retro: "#9bbc0f", ghost: "#bcd4ff" }[m]};--out:${(ms - 600) / 1000}s`;
-    el.innerHTML = `<div class="dim"></div>${m === "retro" ? '<div class="lcd"></div>' : m === "holo" ? '<div class="rays"></div>' + sparkles(26, ["#ff5e7e", "#ffd05e", "#6eff9a", "#5ec8ff", "#c27eff"]) : ""}
-      <div class="hero">${sprite(e, 7)}</div>
-      <div class="title out">${{ holo: "🌈 HOLO! 🌈", retro: "▶ RETRO ◀", ghost: lang === "de" ? "👻 GEIST 👻" : "👻 GHOST 👻" }[m]}</div>
+    el.innerHTML = `<div class="dim"></div>${m === "retro" ? '<div class="lcd"></div>' : m === "holo" ? '<div class="prism"></div>' + sparkles(26, ["#ff5e7e", "#ffd05e", "#6eff9a", "#5ec8ff", "#c27eff"]) : ""}
+      <div class="hero">${m === "holo" ? `<div class="holo-card">${sprite(e, 7)}<div class="foil"></div><div class="glare"></div></div>` : sprite(e, 7)}</div>
+      <div class="title out">${{ holo: '<span>🌈</span><span class="ht">HOLO!</span><span>🌈</span>', retro: "▶ RETRO ◀", ghost: lang === "de" ? "👻 GEIST 👻" : "👻 GHOST 👻" }[m]}</div>
       <div class="sub out">${esc(e.user)} · ${esc(e.name)}</div>`;
   } else {
     ms = 4700;
@@ -433,13 +466,157 @@ function next() {
       <div><div class="who out">${esc(t(lang, "found", e.user))}</div><div class="what out">${esc(e.name)}</div>${mods.includes("tiny") ? `<div class="tag out">🔍 ${lang === "de" ? "WINZIG!" : "TINY!"}</div>` : mods.includes("giant") ? `<div class="tag out">🐘 ${lang === "de" ? "RIESIG!" : "GIANT!"}</div>` : ""}</div>`;
   }
   document.body.appendChild(el);
+  const look = ["holo", "ghost", "retro"].find(x => mods.includes(x));
+  const find = ["found", "shiny", "legendary"].includes(e.critters);
+  sfx(find && mods.includes("glitch") ? "glitch"
+    : find && look ? look
+    : e.critters === "legendary" || e.critters === "shiny" ? e.critters
+    : e.critters === "found" ? ( (mods.includes("giant") ? "giant" : mods.includes("tiny") ? "tiny" : e.xmas ? "xmas" : "found"))
+    : e.critters);
   setTimeout(() => { el.remove(); busy = false; next(); }, ms);
 }
 window.critterShow = push;
+if (Q.get("soundtest")) addEventListener("load", () => {
+  const b = document.createElement("div");
+  b.style.cssText = "position:fixed;left:12px;top:12px;display:flex;flex-wrap:wrap;gap:8px;max-width:600px;z-index:9;font:16px sans-serif;background:#1e1834;padding:14px;border-radius:12px";
+  b.innerHTML = `<div style="width:100%;color:#fff;font-weight:700;margin-bottom:4px">🔊 Click a button to hear the sound</div>` + Object.keys(SFX).map(k => `<button data-k="${k}" style="padding:10px 16px;border-radius:8px;border:0;background:#8f7fd8;font-size:16px;color:#fff;cursor:pointer">${k}</button>`).join("");
+  const tag = d => d.critters === "found" ? (d.mods ? d.mods.replace(",", " + ") : (d.xmas ? "xmas" : "found (silent)")) : d.critters === "legendary" && d.shiny ? "shiny legendary" : d.critters;
+  b.innerHTML += `<div style="width:100%;color:#fff;font-weight:700;margin:10px 0 4px">🎬 Animation + sound (one plays after the other)</div>`
+    + DEMO.map((d, i) => `<button data-d="${i}" style="padding:10px 16px;border-radius:8px;border:0;background:#e3405b;color:#fff;cursor:pointer;font-size:16px">${tag(d)}</button>`).join("");
+  b.onclick = e => { const k = e.target.dataset.k, d = e.target.dataset.d; if (k) play(k); if (d) { ac(); push(DEMO[+d]); } };
+  document.body.appendChild(b);
+});
+
+// ---------- chiptune sounds, made live in the browser (no sound files). ?sound=0 turns them off, ?vol=0.1 … 1 (default 0.35)
+const SND = Q.get("sound") !== "0";
+const VOL = Math.min(1, Math.max(0, parseFloat(Q.get("vol") || ".35")));
+let AC = null, MASTER = null, NOISE = null, OUT = null;
+const LEVEL = { ghost: .6, xmas: .6, giant: .6 };                         // per-sound volume (1 = normal, .6 ≈ -4 dB)
+function play(k) {                                             // plays one sound at its own level
+  const a = ac(), g = a.createGain(); g.gain.value = LEVEL[k] || 1; g.connect(MASTER);
+  OUT = g; try { SFX[k](); } finally { OUT = null; }
+}
+function ac() {
+  if (!AC) {
+    AC = new (window.AudioContext || window.webkitAudioContext)(); MASTER = AC.createGain(); MASTER.gain.value = VOL; MASTER.connect(AC.destination);
+    const len = AC.sampleRate * 2, ir = AC.createBuffer(2, len, AC.sampleRate);           // soft room reverb: rounder, less "8-bit"
+    for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
+    const cv = AC.createConvolver(), wet = AC.createGain(); cv.buffer = ir; wet.gain.value = .35;
+    MASTER.connect(cv).connect(wet).connect(AC.destination);
+  }
+  if (AC.state === "suspended") AC.resume();
+  return AC;
+}
+addEventListener("pointerdown", () => { if (SND) ac(); });   // a normal browser only allows sound after one click; OBS plays straight away
+const NOTE = n => 440 * Math.pow(2, (n - 69) / 12);          // note number -> Hz (60 = middle C)
+const WAVES = {};
+function wave(type) {                                          // "pulse25" / "pulse12": thin Game Boy-style pulse waves
+  if (!type.startsWith("pulse")) return null;
+  if (!WAVES[type]) {
+    const a = ac(), duty = type === "pulse12" ? .125 : .25, n = 64, re = new Float32Array(n), im = new Float32Array(n);
+    for (let k = 1; k < n; k++) im[k] = 2 / (k * Math.PI) * Math.sin(Math.PI * k * duty) * 2;
+    WAVES[type] = a.createPeriodicWave(re, im);
+  }
+  return WAVES[type];
+}
+function tone(type, f, t, d, v = .3, f2 = 0, vib = 0, steps = 0) {
+  const a = ac(), o = a.createOscillator(), g = a.createGain(), at = a.currentTime + t;
+  const w = wave(type); if (w) o.setPeriodicWave(w); else o.type = type;
+  o.frequency.setValueAtTime(f, at);
+  if (f2 && steps) for (let i = 1; i <= steps; i++) o.frequency.setValueAtTime(f * Math.pow(f2 / f, i / steps), at + d * i / steps);   // stepped slide (8-bit)
+  else if (f2) o.frequency.exponentialRampToValueAtTime(f2, at + d);
+  if (vib) { const l = a.createOscillator(), lg = a.createGain(); l.frequency.value = vib; lg.gain.value = f * .03; l.connect(lg).connect(o.frequency); l.start(at); l.stop(at + d + .05); }
+  g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v, at + .006); g.gain.setValueAtTime(v, at + d * .55); g.gain.exponentialRampToValueAtTime(.0008, at + d);
+  o.connect(g).connect(OUT || MASTER); o.start(at); o.stop(at + d + .05);
+}
+function noise(t, d, v = .2, hz = 3000) {
+  const a = ac();
+  if (!NOISE) { NOISE = a.createBuffer(1, a.sampleRate, a.sampleRate); const c = NOISE.getChannelData(0); for (let i = 0; i < c.length; i++) c[i] = Math.random() * 2 - 1; }
+  const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(), at = a.currentTime + t;
+  s.buffer = NOISE; s.loop = true; f.type = "lowpass"; f.frequency.value = hz;
+  g.gain.setValueAtTime(v, at); g.gain.exponentialRampToValueAtTime(.0008, at + d);
+  s.connect(f).connect(g).connect(OUT || MASTER); s.start(at); s.stop(at + d + .05);
+}
+function bell(f, t, d, v) {                                   // glassy chime: a tone plus quickly fading overtones
+  tone("sine", f, t, d, v); tone("sine", f * 2.76, t, d * .45, v * .35); tone("sine", f * 5.4, t, d * .25, v * .18);
+}
+const arp = (type, notes, t, step, d, v) => notes.forEach((n, i) => n && tone(type, NOTE(n), t + i * step, d, v));
+const echo = (fn, times = 2, gap = .14) => { fn(0, 1); for (let i = 1; i <= times; i++) fn(gap * i, Math.pow(.4, i)); };   // quieter repeats
+// all melodies are written for Critters (no tunes from other games)
+const SFX = {
+  found: () => { tone("pulse25", NOTE(88), 0, .07, .13); tone("pulse25", NOTE(95), .07, .16, .13); },                 // pickup "bi-ding!"
+  xmas: () => { SFX.found(); [100, 103, 100, 107].forEach((n, i) => tone("triangle", NOTE(n), .22 + i * .08, .2, .09)); },
+  tiny: () => { tone("pulse12", 1800, 0, .08, .12, 2800, 0, 4); tone("pulse12", 2100, .1, .08, .1, 3200, 0, 4); },
+  giant: () => { tone("triangle", 160, 0, .7, .55, 35); noise(0, .4, .35, 350); tone("pulse25", NOTE(40), .02, .3, .1, NOTE(28), 0, 6); },
+  shiny: () => {                                                                                                    // magical: shimmer swell, chime run, sparkle shower, warm held chord
+    tone("sine", 600, 0, .5, .05, 2400);  noise(0, .5, .04, 9000);                                                  // "whoosh" up
+    [76, 79, 83, 88, 91, 95, 100].forEach((n, i) => bell(NOTE(n), .25 + i * .07, .9, .11));                         // chime run up
+    [88, 91, 95].forEach(n => { tone("triangle", NOTE(n), .8, 1.8, .05, 0, 4.5); tone("sine", NOTE(n) * 1.004, .8, 1.8, .04); });   // warm chord
+    for (let i = 0; i < 12; i++) bell(NOTE(100 + [0, 3, 7, 12, 15, 19][i % 6]), .85 + i * .09 + Math.random() * .04, .5, .05 * (1 - i / 14));   // sparkles
+    bell(NOTE(112), 1.0, 1.4, .07);                                                                                  // the "✨ ting" on top
+  },
+  legendary: () => {                                                                                               // treasure fanfare, held chord
+    tone("triangle", NOTE(36), .1, .25, .35); tone("triangle", NOTE(36), .45, .25, .35); noise(.1, .4, .18, 500);
+    arp("pulse25", [72, 76, 79, 84], .3, .09, .12, .14);
+    arp("pulse25", [83, 0, 81], .72, .11, .14, .14);
+    [84, 88, 91].forEach(n => tone("pulse25", NOTE(n), 1.0, 1.5, .09, 0, 5.5));
+    tone("triangle", NOTE(48), 1.0, 1.5, .3);
+    [108, 112].forEach((n, i) => tone("sine", NOTE(n), 1.1 + i * .2, .3, .05));
+  },
+  holo: () => { tone("sine", 300, .05, 1.4, .1, 1600);
+    [72, 76, 79, 83, 86, 91, 95].forEach((n, i) => { tone("triangle", NOTE(n), .2 + i * .09, .6, .1); tone("triangle", NOTE(n) * 1.006, .2 + i * .09, .6, .07); });
+    for (let i = 0; i < 8; i++) tone("sine", NOTE(96 + (i * 7) % 12), .9 + i * .13, .3, .06); },
+  retro: () => {                                                                                                   // 7 s show: start-up jingle, then a bouncy little 8-bit tune (written for Critters)
+    arp("pulse12", [84, 79, 84, 88, 91], .15, .08, .08, .12);
+    tone("pulse25", NOTE(96), .6, .4, .1); noise(.6, .05, .12, 8000);
+    const mel = [76, 0, 79, 81, 79, 76, 74, 76,  72, 0, 74, 76, 79, 0, 76, 0,  81, 79, 81, 84, 83, 81, 79, 76,  77, 79, 81, 79, 84, 0, 0, 0];
+    const bass = [48, 55, 45, 52, 41, 48, 43, 50];
+    mel.forEach((n, i) => n && tone("pulse25", NOTE(n), 1.2 + i * .13, .12, .075));
+    bass.forEach((n, i) => { tone("triangle", NOTE(n), 1.2 + i * .52, .24, .18); tone("triangle", NOTE(n + 12), 1.2 + i * .52 + .26, .2, .12); });
+    for (let i = 0; i < 16; i++) noise(1.2 + i * .26, .03, i % 2 ? .05 : .08, i % 2 ? 9000 : 4000);
+    arp("pulse25", [84, 91, 96], 5.4, .1, .12, .09); tone("pulse25", NOTE(96), 5.7, .5, .08);              // "level clear" ending
+  },
+  ghost: () => {                                                                                                   // 7 s show: woo in, eerie music box, fading woo out
+    tone("sine", 520, .15, 1.8, .22, 240, 6); tone("triangle", 390, .55, 1.6, .09, 180, 4); noise(.1, 2.2, .05, 700);
+    const box = [81, 77, 74, 69, 70, 74, 77, 76,  74, 70, 67, 62, 65, 69, 74, 73];        // music box in a minor key, slightly out of tune
+    box.forEach((n, i) => { bell(NOTE(n) * (1 + (Math.random() - .5) * .006), 1.6 + i * .24, .9, .06); });
+    [57, 62, 65].forEach(n => tone("sine", NOTE(n), 1.6, 3.8, .05, 0, 3));                                          // cold low pad
+    tone("sine", 700, 5.4, 1.4, .12, 300, 7); tone("sine", 470, 5.6, 1.2, .06, 220, 5);                            // last "wooo..." fading away
+  },
+  glitch: () => { tone("square", 900, 0, .5, .12, 40);                                            // power-down, then broken static
+    for (let i = 0; i < 26; i++) { const t = .4 + Math.random() * 3;
+      Math.random() < .5 ? noise(t, .05 + Math.random() * .12, .22, 1500 + Math.random() * 6000) : tone("square", 80 + Math.random() * 1600, t, .04 + Math.random() * .08, .1); } },
+  show: () => { tone("pulse25", NOTE(79), 0, .06, .1); tone("pulse25", NOTE(86), .06, .1, .1); },
+  gift: () => arp("pulse12", [79, 84, 88, 91], 0, .07, .2, .13),
+  trade: () => {                                                                                                   // 7 s show: dreamy build-up while they swap, flash, then a happy "it worked!" (written for Critters)
+    [60, 64, 67].forEach(n => tone("triangle", NOTE(n), 0, 1.4, .05, 0, 4));                                          // soft pad
+    const up = [72, 76, 79, 76, 74, 77, 81, 77, 76, 79, 83, 79, 77, 81, 84, 81];                                      // rising pattern, getting faster
+    let t = .1; up.forEach((n, i) => { tone("pulse25", NOTE(n), t, .14, .06); t += .2 - i * .008; });
+    tone("sine", NOTE(67), 1.4, 1.3, .06, NOTE(91)); tone("sine", NOTE(91), 1.4, 1.3, .05, NOTE(67));              // they fly past each other
+    noise(1.4, 1.3, .05, 3000);
+    tone("sine", NOTE(79), 2.05, 1.0, .1); tone("triangle", NOTE(86), 2.05, .9, .05); tone("sine", NOTE(91), 2.1, .6, .03);   // flash: soft, round "ding"
+    [[79, .0], [84, .16], [88, .32], [91, .48]].forEach(([n, d]) => tone("triangle", NOTE(n), 3.0 + d, .45, .08));  // "it worked!"
+    [72, 76, 79].forEach(n => { tone("triangle", NOTE(n), 3.7, 2.2, .06, 0, 4.5); tone("sine", NOTE(n) * 1.004, 3.7, 2.2, .04); });
+    tone("triangle", NOTE(48), 3.7, 2.2, .2);
+  },
+  duel: () => { noise(0, .12, .35, 6000); tone("pulse25", NOTE(64), .02, .1, .14, NOTE(52), 0, 4); noise(.22, .1, .3, 5000); tone("pulse25", NOTE(67), .24, .2, .12); },
+};
+// With Streamer.bot connected, it plays the Celeste sound from your PC (data\critters\sounds); otherwise the chiptune plays.
+// ?sound=chip always uses the chiptune.
+function sfx(k) {
+  if (k === "found" && !Q.get("foundsound")) return;   // the most common event: silent unless ?foundsound=1
+  if (!SND || !SFX[k]) return;
+  if (Q.get("sound") === "celeste" && WS && WS.readyState === 1) {
+    WS.send(JSON.stringify({ request: "DoAction", id: "snd", action: { name: Q.get("action") || "Critters" }, args: { critterSound: k } }));
+    return;
+  }
+  try { play(k); } catch (err) { }
+}
 
 // ---------- Streamer.bot WebSocket server ----------
+let WS = null;
 function connect() {
-  const ws = new WebSocket("ws://" + (Q.get("ws") || "127.0.0.1:8080") + "/");
+  const ws = WS = new WebSocket("ws://" + (Q.get("ws") || "127.0.0.1:8080") + "/");
   ws.onopen = () => ws.send(JSON.stringify({ request: "Subscribe", id: "critters", events: { General: ["Custom"] } }));
   ws.onmessage = m => {
     let d; try { d = JSON.parse(m.data); } catch { return; }
@@ -450,12 +627,13 @@ function connect() {
 }
 connect();
 
-if (Q.get("test")) {
-  const demo = [
+const DEMO = [
     { critters: "show", user: "majus_nuss", num: 12, stars: 2, count: 11, buddy: true, lang: "en",
-      critter: { species: "cat", element: "flower", shiny: false, name: "🌸 Flower Cat", nick: "Mochi", rarity: "common" } },
+      critter: { species: "cat", element: "flower", shiny: false, name: "🌸 Flower Cat", nick: "Mochi", rarity: "common", personality: 11, food: 44 } },
     { critters: "found", user: "majus_nuss", species: "cat", element: "", shiny: false, xmas: true, hat: "red", name: "🎅 Cat", lang: "en" },
     { critters: "found", user: "pixelpaws", species: "hyena", element: "", shiny: false, mods: "giant", name: "🐘 Hyena", lang: "en" },
+    { critters: "found", user: "tinyfan", species: "red_panda", element: "", shiny: false, mods: "tiny", name: "🔍 Red Panda", lang: "en" },
+    { critters: "found", user: "pixelpaws", species: "otter", element: "storm", shiny: false, mods: "giant,glitch", name: "🐘 👾 ⚡ Storm Otter", lang: "en" },
     { critters: "found", user: "NightOwl42", species: "skunk", element: "", shiny: false, mods: "holo", name: "🌈 Skunk", lang: "en" },
     { critters: "found", user: "Lucid", species: "frog", element: "", shiny: false, mods: "retro", name: "📼 Frog", lang: "en" },
     { critters: "found", user: "MoonMoth", species: "bat", element: "", shiny: false, mods: "ghost", name: "👻 Bat", lang: "en" },
@@ -464,6 +642,8 @@ if (Q.get("test")) {
     { critters: "shiny", user: "m4rlonvb", species: "otter", element: "", shiny: true, name: "✨ Otter", tries: 4, lang: "en" },
     { critters: "legendary", user: "Elundef", species: "gremlin", element: "", shiny: false, name: "Graffiti Chameleon", lang: "en" },
     { critters: "legendary", user: "Elundef", species: "wisp", element: "", shiny: true, name: "✨ Will-o'-Wisp", tries: 812, lang: "en" } ];
+if (Q.get("test")) {
+  const demo = DEMO;
   let i = 0;
   const loop = () => { push(demo[i++ % demo.length]); setTimeout(loop, i % demo.length === 0 ? 12000 : 5200); };
   loop();

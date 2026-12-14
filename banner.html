@@ -55,12 +55,14 @@ const TXT = {
         hab: (h, m) => [h, m > 0 ? `habitat · changes in ${m} min` : "current habitat"],
         site: ["📖 Your Critterdex", `<span class='url'>${SITE}</span>`],
         shop: ["🍓 Critters shop", "<span class='straw'>strawberries</span> → lures, bait, Shiny Charm…"],
+        tv: ["👀 See the critters in chat", "get the free <b>7TV</b> extension · 7tv.app"],
         found: (u, c) => [c, `just found by ${u}!`],
         newhab: h => ["🗺️ New habitat!", h] },
   de: { play: ["🐾 Critters", "tippe <span class='cmd'>!explore</span> und finde Critter"],
         hab: (h, m) => [h, m > 0 ? `Lebensraum · wechselt in ${m} Min` : "aktueller Lebensraum"],
         site: ["📖 Dein Critterdex", `<span class='url'>${SITE}</span>`],
         shop: ["🍓 Critters-Shop", "<span class='straw'>Erdbeeren</span> → Köder, Lockfutter, Glücksbringer…"],
+        tv: ["👀 Critter-Emotes im Chat", "mit der kostenlosen <b>7TV</b>-Erweiterung · 7tv.app"],
         found: (u, c) => [c, `gerade gefunden von ${u}!`],
         newhab: h => ["🗺️ Neuer Lebensraum!", h] } };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -76,7 +78,7 @@ const CUTE = ["fox", "cat", "otter", "red_panda", "rabbit", "axolotl", "penguin"
 let cuteIdx = 0, shown = null, shownAt = 0;
 function setSprite(c) {
   const v = c.element || (c.shiny ? "shiny" : "normal");
-  const g = GLOW[c.element] || (c.shiny ? "#ffe27a" : "");
+  const g = GLOW[c.element] || "";                     // only elements glow (like on the website)
   document.getElementById("spr").innerHTML =
     `<div class="spr pop${g ? " glow" : ""}" style="--row:${Math.max(0, ROWS.indexOf(v))};${g ? `--g:${g};` : ""}` +
     `background-image:url('sprites/${encodeURIComponent(c.species)}.png')"></div>`;
@@ -87,7 +89,7 @@ cute();
 // ---------- rotating lines ----------
 let habitat = null;          // { icon, en, de, left, at }
 let special = [];            // one-off lines (new habitat, fresh catch) shown next
-let order = ["play", "hab", "site", "play", "shop"], step = 0;
+let order = ["play", "hab", "site", "play", "shop", "tv"], step = 0;
 const text = document.getElementById("text");
 function render(pair) {
   const old = text.querySelector(".line.in");

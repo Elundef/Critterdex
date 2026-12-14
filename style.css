@@ -578,3 +578,24 @@ button.tile.open { border-color: var(--accent); }
 .zoom-dl { margin: 10px 0 6px; padding: 7px 16px; border-radius: 999px; border: 2px solid #ffb84a; background: #2a2346; color: #ffd9a0; font: 600 15px "Segoe UI", sans-serif; cursor: pointer; }
 .zoom-dl:hover { background: #3a2f60; }
 .zoom-dl:disabled { opacity: .5; cursor: wait; }
+
+/* luck over time chart in the luck pop-up */
+.luck-chart { position: relative; margin: 14px 0 6px; text-align: left; }
+.luck-chart .lc-head { font-weight: 800; font-size: 14px; margin-bottom: 4px; }
+.luck-chart .lc-head span { font-weight: 500; opacity: .65; margin-left: 6px; font-size: 12px; }
+.luck-chart svg { width: 100%; height: auto; display: block; touch-action: none; cursor: crosshair; }
+.lc-grid { stroke: rgba(255, 255, 255, .07); stroke-width: 1; }
+.lc-zero { stroke: rgba(255, 255, 255, .35); stroke-width: 1; stroke-dasharray: 4 4; }
+.lc-ax { fill: rgba(235, 230, 255, .6); font-size: 11px; }
+.lc-line { fill: none; stroke: #ffd166; stroke-width: 2; stroke-linejoin: round; }
+.lc-area.up { fill: rgba(255, 209, 102, .16); }
+.lc-area.dn { fill: rgba(127, 196, 255, .14); }
+.lc-hit { fill: #ffd166; stroke: #2a2140; stroke-width: 2; }
+.lc-cross { stroke: rgba(255, 255, 255, .4); stroke-width: 1; }
+.lc-dot { fill: #fff; stroke: #2a2140; stroke-width: 2; }
+.lc-tip { position: absolute; top: 24px; width: 170px; padding: 6px 8px; border-radius: 8px; background: #15102a;
+  border: 1px solid rgba(255, 255, 255, .15); font-size: 12px; line-height: 1.35; pointer-events: none; }
+.visittag { background: rgba(255, 209, 102, .14); border-color: rgba(255, 209, 102, .5); }
+
+/* 📖 dex entry */
+.dex { margin: 6px auto 2px; max-width: 26em; font-style: italic; font-size: .86em; opacity: .85; text-align: center; line-height: 1.35; }

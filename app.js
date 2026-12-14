@@ -168,8 +168,9 @@ async function load() {
   }
   if (!DATA) DATA = { players: [], updated: null };
   DATA.players.forEach(p => {
-    p.list = p.critters.map(([num, species, element, shiny, finder, date, habitat, nick, fx, xmas, mods]) =>
-      ({ num, species, element, shiny: !!shiny, tries: shiny || 0, finder, time: date, date: String(date).slice(0, 10), habitat, nick: nick || "", fx: fx || "", xmas: xmas ? HAT_COLORS[xmas - 1] || "red" : false, mods: mods || "" }))
+    p.list = p.critters.map(([num, species, element, shiny, finder, date, habitat, nick, fx, xmas, mods, pers, food]) =>
+      ({ num, species, element, shiny: !!shiny, tries: shiny || 0, finder, time: date, date: String(date).slice(0, 10), habitat, nick: nick || "", fx: fx || "", xmas: xmas ? HAT_COLORS[xmas - 1] || "red" : false, mods: mods || "",
+         pers: pers == null ? -1 : pers, food: food == null ? -1 : food }))
       .filter(c => SPECIES[c.species]);
     IDX = null;
     p.speciesSet = new Set(p.list.map(c => c.species));
@@ -194,6 +195,12 @@ function swarmNow() {
   return s && SPECIES[s.species] && new Date(s.until) > new Date() ? s : null;
 }
 
+// 👣 a legendary from another habitat visiting the current one (only in the data while it lasts)
+function visitorNow() {
+  const v = DATA && DATA.visitor;
+  return v && SPECIES[v.species] ? v : null;
+}
+
 function header() {
   document.documentElement.lang = LANG;
   $("#lang").textContent = LANG === "en" ? "EN" : "DE";
@@ -209,8 +216,9 @@ function header() {
   const howNav = document.querySelector('[data-nav][href="#howto"]');
   if (howNav) howNav.textContent = "❓ " + L("How to play", "So geht's");
   const h = META.habitats[DATA.habitat];
-  const sw = swarmNow();
+  const sw = swarmNow(), vi = visitorNow();
   $("#habitat").innerHTML = (h ? `<a href="#habitats">${t("now")} <b>${h.icon} ${esc(nm(h))}</b> <span class="habcd"></span></a>` : "")
+    + (vi ? ` <a href="#habitats" class="swarmtag visittag" title="${esc(L("A legendary from another habitat is visiting: a legendary find can be it or the local one (50/50, same total odds), with this habitat's element chances", "Ein Legendärer aus einem anderen Lebensraum ist zu Besuch: ein legendärer Fund kann er oder der heimische sein (50/50, gleiche Gesamtchance), mit den Element-Chancen von hier"))}">👣 <b>${esc(nm(SPECIES[vi.species].name))}</b></a>` : "")
     + (sw ? ` <a href="#habitats" class="swarmtag" title="${esc(L("Critter Swarm: every !explore has a 50% chance of a bonus critter", "Critter-Schwarm: jedes !explore hat 50 % Chance auf einen Bonus-Critter"))}">🌀 <b>${esc(nm(SPECIES[sw.species].name))}</b> ${esc(L("swarm", "Schwarm"))}</a>` : "");
   $("#updated").textContent = DATA.updated ? t("updated", new Date(DATA.updated).toLocaleString(LANG)) : "";
   habCountdown();
@@ -267,7 +275,7 @@ let POLL_LAST = "", API_NEXT = 20000;
 function applyData(d) {
   if (!d || !d.updated || (POLL_LAST && d.updated <= POLL_LAST)) return;
   POLL_LAST = d.updated;
-  Object.assign(DATA, { habitat: d.habitat, habitatSince: d.habitatSince, swarm: d.swarm });   // keeps the countdown right
+  Object.assign(DATA, { habitat: d.habitat, habitatSince: d.habitatSince, swarm: d.swarm, visitor: d.visitor });   // keeps the countdown right
   header();
   renderTicker(d);
 }
@@ -531,6 +539,7 @@ function openPop(btn, p) {
   el.innerHTML = `<div class="pop-big"><div class="pop-stage"></div>
       <div class="pop-name"><b>${esc(nm(sp.name))}</b><small class="pop-kind"></small></div>
       <div class="pop-meta">${rarityLabel(sp.rarity)}${habs ? " · " + habs : ""}</div>
+      ${dexLine(sp)}
       <p class="pop-perk"></p>
       ${oddsBlock(s)}
       <button class="pop-zoom">⤢ ${t("enlarge")}</button></div>
@@ -637,7 +646,7 @@ function showHabitats() {
          : `🔁 ${esc(L(`comes up about 1 in ${Math.round(normal * 13 / 12)} changes`, `kommt etwa bei jedem ${Math.round(normal * 13 / 12)}. Wechsel`))}`,
     ].filter(Boolean).map(f => `<li>${f}</li>`).join("");
     return `<div class="board hab${sf ? " wide" : ""}${h === now ? " now" : ""}" id="hab-${h}"><h3>${v.icon} ${esc(nm(v))}${h === now ? ` <em class="nowtag">${esc(L("now", "jetzt"))}</em>` : ""}</h3>
-      <ul class="habfacts">${facts}${h === now && swarmNow() ? `<li>🌀 <b>${esc(L("Critter Swarm: ", "Critter-Schwarm: ") + nm(SPECIES[swarmNow().species].name))}</b> ${esc(L("until", "bis"))} ${new Date(swarmNow().until).toLocaleTimeString(LANG, { hour: "2-digit", minute: "2-digit" })}</li>` : ""}</ul>
+      <ul class="habfacts">${facts}${h === now && visitorNow() ? `<li>👣 <b>${esc(L("Visiting: ", "Zu Besuch: ") + nm(SPECIES[visitorNow().species].name))}</b> ${esc(L(`from ${META.habitats[visitorNow().from] ? nm(META.habitats[visitorNow().from]) : "?"}: a legendary find is it or the local one, 50/50`, `aus ${META.habitats[visitorNow().from] ? nm(META.habitats[visitorNow().from]) : "?"}: ein legendärer Fund ist er oder der heimische, 50/50`))}</li>` : ""}${h === now && swarmNow() ? `<li>🌀 <b>${esc(L("Critter Swarm: ", "Critter-Schwarm: ") + nm(SPECIES[swarmNow().species].name))}</b> ${esc(L("until", "bis"))} ${new Date(swarmNow().until).toLocaleTimeString(LANG, { hour: "2-digit", minute: "2-digit" })}</li>` : ""}</ul>
       <div class="habnums"><div><b>${fmt(here.length)}</b><small>${L("finds here", "Funde hier")}</small></div><div><b>${seen.size}/${list.length}</b><small>${L("species seen here", "Arten hier gesehen")}</small></div><div><b>${pct(here.length, all.length || 1)}</b><small>${L("of all finds", "aller Funde")}</small></div></div>
       <h4>🌈 ${L("Element per critter", "Element pro Critter")}</h4><div class="els">${els}</div>
       <h4>🎲 ${L("Chance per critter found", "Chance pro gefundenem Critter")}</h4>
@@ -654,6 +663,7 @@ function showHabitats() {
         <li>🔮 ${L("Will-o'-Wisp as buddy: legendaries 1 in 100 instead of 1 in 128", "Irrlicht als Buddy: Legendäre 1 zu 100 statt 1 zu 128")}</li>
         <li>🌱 ${L("First explore after a habitat change: more critters with an element (45% instead of 30%)", "Erste Erkundung nach einem Wechsel: mehr Critter mit Element (45% statt 30%)")}</li>
         <li>😴 ${L("First explore of a stream finds 2 critters", "Erste Erkundung eines Streams findet 2 Critter")}</li>
+        <li>👣 ${L("Wandering legendary (about 1 in 6 habitat changes): a legendary from another habitat visits for that habitat. A legendary find is then the visitor or the local one (50/50), with the local element chances. The chance of a legendary stays the same.", "Wandernder Legendärer (etwa bei 1 von 6 Wechseln): ein Legendärer aus einem anderen Lebensraum ist für dieses Habitat zu Besuch. Ein legendärer Fund ist dann der Besucher oder der heimische (50/50), mit den Element-Chancen von hier. Die Chance auf einen Legendären bleibt gleich.")}</li>
         <li>🌀 ${L("Critter Swarm (now and then, and on raids): a bonus critter of one species, 50% per explore for 15 minutes. Nobody's odds go down.", "Critter-Schwarm (ab und zu und bei Raids): ein Bonus-Critter einer Art, 50 % pro Erkundung für 15 Minuten. Niemandes Chancen sinken.")}</li>
       </ul></section>
     <div class="habgrid">${order.map(x => x[1]).join("")}</div>`;
@@ -1616,12 +1626,68 @@ function luckVerdict(k, lam) {
   return pr > .5 ? L("right on average", "genau im Durchschnitt")
     : L(`🌧️ A bit unlucky so far: ${Math.round((1 - pr) * 100)}% of players would have more by now.`, `🌧️ Bisher etwas Pech: ${Math.round((1 - pr) * 100)} % der Spieler hätten jetzt schon mehr.`);
 }
+// luck over time: (found so far) - (expected so far) after every own find; above 0 = luckier than average
+function luckChart(own, hitOf, probOf, icon) {
+  const fs = own.slice().sort((a, b) => (a.date || "").localeCompare(b.date || "") || a.num - b.num);
+  if (fs.length < 5) return "";
+  let got = 0, exp = 0;
+  const pts = [{ i: 0, v: 0, got: 0, exp: 0, c: null }];
+  fs.forEach((c, i) => { exp += probOf(c); const hit = !!hitOf(c); if (hit) got++; pts.push({ i: i + 1, v: got - exp, got, exp, c, hit }); });
+  const W = 520, H = 170, padL = 34, padR = 10, padT = 12, padB = 22;
+  const lo = Math.min(-1, ...pts.map(q => q.v)), hi = Math.max(1, ...pts.map(q => q.v));
+  const X = i => padL + (W - padL - padR) * i / fs.length, Y = v => padT + (H - padT - padB) * (hi - v) / (hi - lo);
+  const path = pts.map((q, n) => `${n ? "L" : "M"}${X(q.i).toFixed(1)},${Y(q.v).toFixed(1)}`).join("");
+  const area = `${path}L${X(fs.length).toFixed(1)},${Y(0).toFixed(1)}L${X(0).toFixed(1)},${Y(0).toFixed(1)}Z`;
+  const step = Math.max(1, Math.ceil((hi - lo) / 4)), ticks = [];
+  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) ticks.push(v);
+  const d = c => c && c.date ? new Date(c.date).toLocaleDateString(LANG, { day: "numeric", month: "short" }) : "";
+  const fmt = v => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toLocaleString(LANG, { maximumFractionDigits: 1 });
+  return `<div class="luck-chart" data-pts='${JSON.stringify(pts.map(q => [q.i, +q.v.toFixed(3), q.got, +q.exp.toFixed(2), q.c ? d(q.c) : "", q.hit ? 1 : 0]))}'
+      data-geo='${JSON.stringify({ W, padL, padR, n: fs.length })}'>
+    <div class="lc-head">${L("Luck over time", "Glück im Verlauf")} <span>${L("above 0 = more than expected", "über 0 = mehr als erwartet")}</span></div>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${L("Found minus expected after every find", "Gefunden minus erwartet nach jedem Fund")}">
+      <defs><clipPath id="lc-up"><rect x="0" y="0" width="${W}" height="${Y(0)}"/></clipPath><clipPath id="lc-dn"><rect x="0" y="${Y(0)}" width="${W}" height="${H}"/></clipPath></defs>
+      ${ticks.map(v => `<line class="lc-grid" x1="${padL}" x2="${W - padR}" y1="${Y(v)}" y2="${Y(v)}"/><text class="lc-ax" x="${padL - 6}" y="${Y(v) + 4}" text-anchor="end">${fmt(v)}</text>`).join("")}
+      <path class="lc-area up" d="${area}" clip-path="url(#lc-up)"/><path class="lc-area dn" d="${area}" clip-path="url(#lc-dn)"/>
+      <line class="lc-zero" x1="${padL}" x2="${W - padR}" y1="${Y(0)}" y2="${Y(0)}"/>
+      <path class="lc-line" d="${path}"/>
+      ${pts.filter(q => q.hit).map(q => `<circle class="lc-hit" cx="${X(q.i)}" cy="${Y(q.v)}" r="4.5"/>`).join("")}
+      <text class="lc-ax" x="${padL}" y="${H - 6}">${d(fs[0])}</text>
+      <text class="lc-ax" x="${W - padR}" y="${H - 6}" text-anchor="end">${d(fs[fs.length - 1])}</text>
+      <line class="lc-cross" x1="0" x2="0" y1="${padT}" y2="${H - padB}" style="display:none"/>
+      <circle class="lc-dot" r="4" style="display:none"/>
+    </svg>
+    <div class="lc-tip" style="display:none"></div>
+  </div>`;
+}
+function luckChartHover(root) {
+  const box = root.querySelector(".luck-chart"); if (!box) return;
+  const pts = JSON.parse(box.dataset.pts), g = JSON.parse(box.dataset.geo), svg = box.querySelector("svg");
+  const cross = svg.querySelector(".lc-cross"), dot = svg.querySelector(".lc-dot"), tip = box.querySelector(".lc-tip");
+  const ys = [...svg.querySelectorAll(".lc-line")][0].getAttribute("d").match(/-?[\d.]+,-?[\d.]+/g).map(s => +s.split(",")[1]);
+  const show = ev => {
+    const r = svg.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width * g.W;
+    const i = Math.max(0, Math.min(g.n, Math.round((x - g.padL) / (g.W - g.padL - g.padR) * g.n)));
+    const [n, v, got, exp, date, hit] = pts[i], px = g.padL + (g.W - g.padL - g.padR) * n / g.n;
+    cross.setAttribute("x1", px); cross.setAttribute("x2", px); cross.style.display = "";
+    dot.setAttribute("cx", px); dot.setAttribute("cy", ys[i]); dot.style.display = "";
+    const ahead = v >= 0 ? L(`${v.toFixed(1)} ahead`, `${v.toFixed(1)} vorne`) : L(`${(-v).toFixed(1)} behind`, `${(-v).toFixed(1)} hinten`);
+    tip.innerHTML = `<b>${n ? L(`Find ${n}`, `Fund ${n}`) : L("Start", "Start")}${date ? " · " + esc(date) : ""}</b>${hit ? " ⭐" : ""}<br>${got} ${L("found", "gefunden")} · ${exp.toLocaleString(LANG, { maximumFractionDigits: 2 })} ${L("expected", "erwartet")}<br>${ahead}`;
+    tip.style.display = ""; const left = px / g.W * r.width;
+    tip.style.left = Math.min(r.width - 170, Math.max(0, left - 85)) + "px";
+  };
+  svg.addEventListener("pointermove", show);
+  svg.addEventListener("pointerdown", show);
+  svg.addEventListener("pointerleave", () => { cross.style.display = dot.style.display = tip.style.display = "none"; });
+}
+
 function luckPop(p, kind) {
   const own = p.list.filter(c => c.finder === p.name), fmtN = x => x.toLocaleString(LANG, { maximumFractionDigits: x < 10 ? 2 : 0 });
   const isLeg = c => SPECIES[c.species] && SPECIES[c.species].rarity === "legendary";
-  let icon, title, k, lam, lines = [], list;
+  let icon, title, k, lam, lines = [], list, hitOf, probOf;
   if (kind === "shiny") {
     list = p.list.filter(c => c.shiny); k = own.filter(c => c.shiny).length; lam = own.length / 256;
+    hitOf = c => c.shiny; probOf = () => 1 / 256;
     icon = "✨"; title = L("Shinies", "Shinies");
     lines.push(L("Every critter found has a 1 in 256 chance to be shiny.", "Jeder gefundene Critter ist mit 1 zu 256 ein Shiny."));
     const tries = list.filter(c => c.tries > 0).map(c => c.tries);
@@ -1629,7 +1695,9 @@ function luckPop(p, kind) {
     lines.push(L(`${p.sinceShiny} explores since the last shiny (on average one comes every 256).`, `${p.sinceShiny} Erkundungen seit dem letzten Shiny (im Schnitt kommt alle 256 eins).`));
   } else if (kind === "legendary") {
     list = p.list.filter(isLeg); k = own.filter(isLeg).length;
-    lam = own.reduce((a, c) => a + Object.entries(habOdds(c.habitat)).filter(([s]) => SPECIES[s].rarity === "legendary").reduce((b, [, v]) => b + v, 0), 0);
+    probOf = c => Object.entries(habOdds(c.habitat)).filter(([s]) => SPECIES[s].rarity === "legendary").reduce((b, [, v]) => b + v, 0);
+    hitOf = isLeg;
+    lam = own.reduce((a, c) => a + probOf(c), 0);
     icon = "👑"; title = L("Legendaries", "Legendäre");
     lines.push(L("A legendary appears 1 in 128 finds in its own habitat, 3 in 256 on Starfall Peak.", "Ein Legendärer erscheint bei 1 von 128 Funden in seinem Lebensraum, auf dem Sternenfall bei 3 von 256."));
     const kinds = new Set(list.map(c => c.species)).size;
@@ -1637,7 +1705,8 @@ function luckPop(p, kind) {
   } else {
     list = p.list.filter(c => looksOf(c).length); k = own.filter(c => looksOf(c).length).length;
     const known = Object.entries(LOOKS).filter(([m, v]) => v[1] > 0 && (m !== "glitch"));
-    lam = own.length * (1 - known.reduce((a, [, v]) => a * (1 - v[1]), 1));
+    const pl = 1 - known.reduce((a, [, v]) => a * (1 - v[1]), 1);
+    lam = own.length * pl; hitOf = c => looksOf(c).length > 0; probOf = () => pl;
     icon = "🌟"; title = L("Special looks", "Besondere Looks");
     const seen = [...new Set(list.flatMap(looksOf))];
     lines.push(seen.map(m => `${LOOKS[m][0]} ${m === "glitch" ? "1/???" : "1/" + Math.round(1 / LOOKS[m][1]).toLocaleString(LANG)}`).join(" · "));
@@ -1648,6 +1717,7 @@ function luckPop(p, kind) {
     <div class="luck-big">${icon} ${k}</div><h3>${esc(title)} · ${esc(p.name)}</h3>
     <div class="luck-exp">${L(`${k} found · ${fmtN(lam)} expected from ${own.length.toLocaleString(LANG)} own finds`, `${k} gefunden · ${fmtN(lam)} erwartet bei ${own.length.toLocaleString(LANG)} eigenen Funden`)}</div>
     <div class="luck-v">${esc(luckVerdict(k, lam))}</div>
+    ${luckChart(own, hitOf, probOf, icon)}
     ${lines.map(x => `<p>${esc(x)}</p>`).join("")}
     ${list.length ? `<div class="luck-list">${list.slice(-24).reverse().map(c => `<button class="luck-c" data-num="${c.num}" title="#${c.num} ${esc(critterName(c))}">${sprite(c.species, variantOf(c), { scale: 1.6, shiny: c.shiny, xmas: c.xmas, mod: c.mods })}</button>`).join("")}</div>
       <button class="chip on luck-all">${L("Show them in the collection ↓", "In der Sammlung zeigen ↓")}</button>` : ""}</div>`;
@@ -1662,6 +1732,7 @@ function luckPop(p, kind) {
   });
   const all = z.querySelector(".luck-all"); if (all) all.onclick = () => { toList(); $("#filters").scrollIntoView({ behavior: "smooth", block: "start" }); };
   document.body.appendChild(z);
+  luckChartHover(z);
 }
 
 function renderList(p) {
@@ -1747,6 +1818,13 @@ const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "
 function oneIn(x) { return x >= 1e6 ? (x / 1e6).toLocaleString(LANG, { maximumFractionDigits: 1 }) + L(" million", " Mio.") : Math.round(x).toLocaleString(LANG); }
 let CARD = null;
 function closeCard() { if (CARD) { CARD.it.classList.remove("open"); CARD.el.remove(); CARD = null; } }
+// 📖 dex entry per species, 😊 personality + favourite food per critter (rolled by the bot when it was found)
+function dexLine(sp) { return sp.dex ? `<p class="dex">📖 ${esc(nm(sp.dex))}</p>` : ""; }
+function traitsOf(c) {
+  const pe = (META.personalities || [])[c.pers], fo = (META.foods || [])[c.food];
+  if (!pe || !fo) return "";
+  return `😊 <b>${esc(nm(pe))}</b> · ${esc(L("loves", "liebt"))} ${fo.icon} <b>${esc(nm(fo))}</b>`;
+}
 function openCard(it, c, p) {
   const again = CARD && CARD.it === it;
   closeCard();
@@ -1788,6 +1866,7 @@ function openCard(it, c, p) {
     [L("Where", "Wo"), h ? h.icon + " " + esc(nm(h)) : esc(c.habitat)],
     [L("Rarity", "Seltenheit"), rarityLabel(sp.rarity) + (c.shiny ? ` · ✨ Shiny${c.tries ? ` ${L("after", "nach")} <b>${fmt(c.tries)}</b> ${t("tries")}` : ""}` : "")],
     [L("Element", "Element"), c.element ? META.elements[c.element].icon + " " + esc(nm(META.elements[c.element])) : t("normal")],
+    traitsOf(c) ? [L("Personality", "Persönlichkeit"), traitsOf(c)] : null,
     pos ? [L("Find", "Fund"), `${pos.split("/")[0]} ${L("of", "von")} ${pos.split("/")[1]} ${L("in one explore", "in einer Erkundung")}`] : null,
     together.length ? [L("Found together with", "Zusammen gefunden mit"), together.map(x => `${sprite(x.species, variantOf(x), { scale: 1, shiny: x.shiny, xmas: x.xmas, mod: x.mods })} ${esc(critterName(x))}`).join(", ")] : null,
     buddy ? [L("Buddy at the time", "Buddy damals"), buddy] : null,
@@ -1800,6 +1879,7 @@ function openCard(it, c, p) {
   el.className = "card";
   el.innerHTML = `<div class="card-big"><div class="pop-stage">${sprite(c.species, variantOf(c), { scale: 5, shiny: c.shiny, xmas: c.xmas, mod: c.mods })}</div>
       <b>${esc(critterName(c))}${ogChip(c)}</b>${c.nick ? `<span class="nick">“${esc(c.nick)}”</span>` : ""}<small>#${c.num} · ${plink(c.owner)}</small>
+      ${dexLine(sp)}
       <button class="pop-zoom">⤢ ${t("enlarge")}</button>
       <button class="pop-copy" title="${esc(L("copy the command, then paste it in chat", "Befehl kopieren und im Chat einfügen"))}">📋 <code>!buddy #${c.num}</code></button>
       <small class="pop-copyperk">${buddyPerk({ species: c.species, element: c.element })}</small></div>
