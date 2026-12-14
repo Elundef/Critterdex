@@ -193,7 +193,48 @@ function header() {
     + (sw ? ` <a href="#habitats" class="swarmtag" title="${esc(L("Critter Swarm: every !explore has a 50% chance of a bonus critter", "Critter-Schwarm: jedes !explore hat 50 % Chance auf einen Bonus-Critter"))}">🌀 <b>${esc(nm(SPECIES[sw.species].name))}</b> ${esc(L("swarm", "Schwarm"))}</a>` : "");
   $("#updated").textContent = DATA.updated ? t("updated", new Date(DATA.updated).toLocaleString(LANG)) : "";
   habCountdown();
+  renderTicker();
 }
+
+// 🐾 live strip of the latest finds: checks for new data every 90 s, new critters slide in
+let TICK = null, TICK_SEEN = null;
+function tickerItems(d) {
+  return (d.players || []).flatMap(p => (p.critters || []).map(a => ({ num: a[0], species: a[1], element: a[2] || "", shiny: !!a[3],
+      finder: a[4], time: a[5], xmas: a[9] ? HAT_COLORS[a[9] - 1] || "red" : false, key: p.name + "#" + a[0] })))
+    .filter(c => SPECIES[c.species] && c.finder && c.finder !== "-")
+    .sort((a, b) => String(b.time).localeCompare(String(a.time))).slice(0, 12);
+}
+function renderTicker(d) {
+  const box = $("#ticker");
+  if (!box) return;
+  if (d) TICK = tickerItems(d);
+  else if (!TICK && DATA) TICK = tickerItems(DATA);
+  if (!TICK || !TICK.length) { box.innerHTML = ""; return; }
+  const fresh = TICK_SEEN ? new Set(TICK.filter(c => !TICK_SEEN.has(c.key)).map(c => c.key)) : new Set();
+  TICK_SEEN = new Set(TICK.map(c => c.key));
+  box.innerHTML = `<span class="tk-h">🐾 ${esc(L("Latest finds", "Neueste Funde"))}</span>` + TICK.map((c, i) =>
+    `<a class="tk${fresh.has(c.key) ? " tk-new" : ""}${i === 0 ? " tk-first" : ""}" href="#player=${encodeURIComponent(c.finder)}" title="${esc(c.finder)}">
+      ${sprite(c.species, variantOf(c), { scale: 1.5, shiny: c.shiny, xmas: c.xmas })}
+      <span><b>${esc(critterName(c))}</b><small>${esc(c.finder)} · ${esc(ago(Math.max(0, Date.now() - new Date(c.time))))}</small></span></a>`).join("");
+  if (fresh.size) box.scrollTo({ left: 0, behavior: "smooth" });
+}
+async function pollData() {
+  if (document.hidden || !DATA) return;
+  for (const url of dataUrls()) {
+    const [u, opts] = Array.isArray(url) ? url : [url, {}];
+    try {
+      const r = await fetch(u, { cache: "no-store", ...opts });
+      if (!r.ok) continue;
+      const d = await r.json();
+      Object.assign(DATA, { habitat: d.habitat, habitatSince: d.habitatSince, swarm: d.swarm });   // keeps the countdown right
+      header();
+      renderTicker(d);
+      return;
+    } catch { /* next */ }
+  }
+}
+setInterval(pollData, 90000);
+setInterval(() => renderTicker(), 30000);   // "x min ago"
 
 // ⏳ habitat countdown: a new habitat every 45 min (from the last change Streamer.bot exported)
 function habCountdown() {
