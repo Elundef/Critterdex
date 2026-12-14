@@ -189,10 +189,22 @@ function header() {
   if (howNav) howNav.textContent = "❓ " + L("How to play", "So geht's");
   const h = META.habitats[DATA.habitat];
   const sw = swarmNow();
-  $("#habitat").innerHTML = (h ? `<a href="#habitats">${t("now")} <b>${h.icon} ${esc(nm(h))}</b></a>` : "")
+  $("#habitat").innerHTML = (h ? `<a href="#habitats">${t("now")} <b>${h.icon} ${esc(nm(h))}</b> <span class="habcd"></span></a>` : "")
     + (sw ? ` <a href="#habitats" class="swarmtag" title="${esc(L("Critter Swarm: every !explore has a 50% chance of a bonus critter", "Critter-Schwarm: jedes !explore hat 50 % Chance auf einen Bonus-Critter"))}">🌀 <b>${esc(nm(SPECIES[sw.species].name))}</b> ${esc(L("swarm", "Schwarm"))}</a>` : "");
   $("#updated").textContent = DATA.updated ? t("updated", new Date(DATA.updated).toLocaleString(LANG)) : "";
+  habCountdown();
 }
+
+// ⏳ habitat countdown: a new habitat every 45 min (from the last change Streamer.bot exported)
+function habCountdown() {
+  const el = document.querySelector(".habcd");
+  if (!el || !DATA || !DATA.habitatSince) return;
+  const left = Math.round((new Date(DATA.habitatSince).getTime() + (DATA.habitatMinutes || 45) * 60000 - Date.now()) / 1000);
+  el.textContent = left > 0 ? `· ⏳ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`
+    : left > -300 ? "· ⏳ " + L("changing…", "wechselt gleich…") : "";   // stream offline: no stale timer
+  el.title = L("time until the next habitat", "Zeit bis zum nächsten Lebensraum");
+}
+setInterval(habCountdown, 1000);
 
 function route() {
   header();
@@ -230,7 +242,7 @@ const CMD_GROUPS = [
     ["!learn quick", "spend Stardust on the next skill level", "Sternenstaub für die nächste Skill-Stufe ausgeben"]]],
   ["⚙️", "Settings & more", "Einstellungen & mehr", [
     ["!critterslanguage DE", "the game answers you in German (EN = English)", "das Spiel antwortet dir auf Deutsch (EN = Englisch)"],
-    ["!website", "the link to this site and to your own page", "der Link zu dieser Seite und zu deiner eigenen Seite"],
+    ["!link", "the link to this site and to your own page (also !website)", "der Link zu dieser Seite und zu deiner eigenen Seite (auch !webseite)"],
     ["!critterhide", "leave the leaderboards and rankings here (your profile stays); again to come back", "aus den Bestenlisten und Ranglisten hier verschwinden (dein Profil bleibt); nochmal, um zurückzukommen"],
     ["!critterhelp", "all commands in chat", "alle Befehle im Chat"],
     ["!critterdelete", "delete all your Critters data for good, also here (asks first and gives you a code to type)", "alle deine Critters-Daten endgültig löschen, auch hier (fragt vorher und gibt dir einen Code zum Eintippen)"]]]];
@@ -549,7 +561,7 @@ function zoom(s, c, label) {
   const z = document.createElement("div");
   z.className = "zoom";
   const scale = Math.max(4, Math.floor(Math.min(window.innerWidth * 0.8, window.innerHeight * 0.7) / 32));
-  z.innerHTML = `<div class="zoom-in">${sprite(s, variantOf(c), { scale, shiny: c.shiny })}
+  z.innerHTML = `<div class="zoom-in">${sprite(s, variantOf(c), { scale, shiny: c.shiny, xmas: c.xmas })}
     <div class="zoom-t"><b>${esc(nm(SPECIES[s].name))}</b> ${esc(label)}</div><small>${t("clickClose")}</small></div>`;
   const close = () => { z.remove(); document.removeEventListener("keydown", esc2); };
   const esc2 = e => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
