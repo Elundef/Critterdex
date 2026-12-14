@@ -334,7 +334,7 @@ function showHowto() {
       <li>🎁 ${L("Every element gives its buddy a perk, legendaries a special one.", "Jedes Element gibt seinem Buddy einen Bonus, Legendäre einen besonderen.")} <a href="#perks">${L("Perks →", "Boni →")}</a></li>
       <li>👀 ${L("Lurker's Dust: once you've played, you get +5 Stardust every 10 minutes you're in chat while live, even without typing. The skill makes it 10.", "Zuschauerstaub: Wenn du schon gespielt hast, bekommst du +5 Sternenstaub alle 10 Minuten im Chat während des Streams, auch ohne zu schreiben. Der Skill macht 10 daraus.")}</li>
       <li>🌀 ${L("Critter Swarm: now and then (and on every raid) one critter swarms for 15 minutes. Every !explore then has a 50% chance of a bonus one, on top of your normal find.", "Critter-Schwarm: ab und zu (und bei jedem Raid) schwärmt ein Critter 15 Minuten lang. Jedes !explore hat dann 50 % Chance auf einen Bonus-Critter, zusätzlich zum normalen Fund.")}</li>
-      <li>🎅 ${L("Christmas: from 1 to 26 December, 1 in 16 critters you find wears a Santa hat. 1 in 64 gets a rare blue, pink or cyan hat instead.", "Weihnachten: vom 1. bis 26. Dezember trägt 1 von 16 gefundenen Crittern eine Weihnachtsmütze. 1 von 64 bekommt stattdessen eine seltene blaue, pinke oder türkise Mütze.")}</li>
+      <li>🎅 ${L("Christmas: from 1 to 31 December, 1 in 16 critters you find wears a Santa hat. 1 in 64 gets a rare blue, pink or cyan hat instead.", "Weihnachten: vom 1. bis 31. Dezember trägt 1 von 16 gefundenen Crittern eine Weihnachtsmütze. 1 von 64 bekommt stattdessen eine seltene blaue, pinke oder türkise Mütze.")}</li>
     </ul></div>`;
 }
 
@@ -1160,8 +1160,8 @@ const FX = {
   new: ["🆕", "first of its kind for the finder", "der erste seiner Art für den Finder"],
   swarm: ["🌀", "Swarm bonus: an extra critter from the Critter Swarm", "Schwarm-Bonus: ein Extra-Critter aus dem Critter-Schwarm"],
   swarmon: ["🌀", "a Critter Swarm was going on", "ein Critter-Schwarm war gerade los"],
-  xmas: ["🎅", "Christmas look: 1 in 16, only 1–26 December", "Weihnachts-Look: 1 zu 16, nur 1.–26. Dezember"],
-  xmasrare: ["🎅", "Rare Christmas hat: 1 in 64, only 1–26 December", "Seltene Weihnachtsmütze: 1 zu 64, nur 1.–26. Dezember"] };
+  xmas: ["🎅", "Christmas look: 1 in 16, only 1–31 December", "Weihnachts-Look: 1 zu 16, nur 1.–31. Dezember"],
+  xmasrare: ["🎅", "Rare Christmas hat: 1 in 64, only 1–31 December", "Seltene Weihnachtsmütze: 1 zu 64, nur 1.–31. Dezember"] };
 const fxLine = (k, extra) => `<li><span>${FX[k][0]}</span>${esc(L(FX[k][1], FX[k][2]))}${extra || ""}</li>`;
 function ago(ms) {
   const m = Math.floor(ms / 60000), h = Math.floor(m / 60), d = Math.floor(h / 24);
