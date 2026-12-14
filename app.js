@@ -27,7 +27,7 @@ const TXT = {
         berries: "strawberries spent", mostBerries: "Most strawberries spent", shop: "Bought in the shop",
         items: { explore: "Explore", stardust: "Stardust", bait: "Bait", lure: "Lure", charm: "Shiny Charm", habitat: "Habitat", starfall: "Starfall" },
         normal: "Normal", allOf: "show all in the collection ↓", kinds: "{0} kinds", enlarge: "Enlarge", clickClose: "click anywhere to close",
-        lookShown: "shown", lookPicked: "picked with !look", lookHint: "pick the version your Critterdex shows: <code>{0} fire</code> in chat",
+        lookShown: "shown", lookPicked: "picked with !look", lookHint: "pick the version your Critterdex shows: <code>{0} {1}</code> in chat",
         duelsTab: "Duels", duelIntro: "Your buddy fights for you. Challenge someone in chat, they have 2 minutes to !accept. Best of three rounds wins.",
         duelKinds: "Three kinds of duel", dFriendly: "Friendly", dFriendlyT: "the winner gets +15 ✨ Stardust (up to 5 paid wins per stream)",
         dDust: "For Stardust", dDustT: "both put the same amount in, the winner takes it all", dCritter: "For critters", dCritterT: "you each bet one critter, the winner keeps both. Shinies and legendaries need !accept shiny",
@@ -62,7 +62,7 @@ const TXT = {
         berries: "Erdbeeren ausgegeben", mostBerries: "Meiste Erdbeeren ausgegeben", shop: "Im Shop gekauft",
         items: { explore: "Erkunden", stardust: "Sternenstaub", bait: "Lockfutter", lure: "Köder", charm: "Glücksbringer", habitat: "Lebensraum", starfall: "Sternenfall" },
         normal: "Normal", allOf: "alle in der Sammlung zeigen ↓", kinds: "{0} Sorten", enlarge: "Vergrößern", clickClose: "irgendwo klicken zum Schließen",
-        lookShown: "gezeigt", lookPicked: "mit !aussehen gewählt", lookHint: "wähle, welche Version dein Critterdex zeigt: <code>{0} feuer</code> im Chat",
+        lookShown: "gezeigt", lookPicked: "mit !aussehen gewählt", lookHint: "wähle, welche Version dein Critterdex zeigt: <code>{0} {1}</code> im Chat",
         duelsTab: "Duelle", duelIntro: "Dein Buddy kämpft für dich. Fordere jemanden im Chat heraus, er hat 2 Minuten für !accept. Wer zuerst 2 Runden gewinnt, siegt.",
         duelKinds: "Drei Arten von Duell", dFriendly: "Freundlich", dFriendlyT: "der Sieger bekommt +15 ✨ Sternenstaub (bis zu 5 bezahlte Siege pro Stream)",
         dDust: "Um Sternenstaub", dDustT: "beide setzen gleich viel, der Sieger nimmt alles", dCritter: "Um Critter", dCritterT: "jeder setzt einen Critter, der Sieger behält beide. Shinies und Legendäre brauchen !accept shiny",
@@ -176,7 +176,7 @@ function swarmNow() {
 
 function header() {
   document.documentElement.lang = LANG;
-  $("#lang").textContent = LANG === "en" ? "DE" : "EN";
+  $("#lang").textContent = LANG === "en" ? "EN" : "DE";
   $("#q").placeholder = t("find");
   document.querySelector('[data-nav][href="#"]').textContent = "🏆 " + t("home");
   document.querySelector('[data-nav][href="#stats"]').textContent = "📊 " + t("stats");
@@ -280,7 +280,7 @@ function showHowto() {
       <li>★ ${L(`Find the same critter ${STAR_AT[0]}, ${STAR_AT[1]} and ${STAR_AT[2]} times for stars: they make it stronger in duels.`, `Finde denselben Critter ${STAR_AT[0]}-, ${STAR_AT[1]}- und ${STAR_AT[2]}-mal für Sterne: sie machen ihn in Duellen stärker.`)} <a href="#duels">${L("Duels →", "Duelle →")}</a></li>
       <li>🎁 ${L("Every element gives its buddy a perk, legendaries a special one.", "Jedes Element gibt seinem Buddy einen Bonus, Legendäre einen besonderen.")} <a href="#perks">${L("Perks →", "Boni →")}</a></li>
       <li>👀 ${L("Lurker's Dust: once you've played, you get +5 Stardust every 10 minutes you're in chat while live, even without typing. The skill makes it 10.", "Zuschauerstaub: Wenn du schon gespielt hast, bekommst du +5 Sternenstaub alle 10 Minuten im Chat während des Streams, auch ohne zu schreiben. Der Skill macht 10 daraus.")}</li>
-      <li>🌀 ${L("Critter Swarm: now and then (and on every raid) one critter swarms for 10 minutes. Every !explore then has a 50% chance of a bonus one, on top of your normal find.", "Critter-Schwarm: ab und zu (und bei jedem Raid) schwärmt ein Critter 10 Minuten lang. Jedes !explore hat dann 50 % Chance auf einen Bonus-Critter, zusätzlich zum normalen Fund.")}</li>
+      <li>🌀 ${L("Critter Swarm: now and then (and on every raid) one critter swarms for 15 minutes. Every !explore then has a 50% chance of a bonus one, on top of your normal find.", "Critter-Schwarm: ab und zu (und bei jedem Raid) schwärmt ein Critter 15 Minuten lang. Jedes !explore hat dann 50 % Chance auf einen Bonus-Critter, zusätzlich zum normalen Fund.")}</li>
       <li>🎅 ${L("Christmas: from 1 to 26 December, 1 in 16 critters you find wears a Santa hat. 1 in 64 gets a rare blue, pink or cyan hat instead.", "Weihnachten: vom 1. bis 26. Dezember trägt 1 von 16 gefundenen Crittern eine Weihnachtsmütze. 1 von 64 bekommt stattdessen eine seltene blaue, pinke oder türkise Mütze.")}</li>
     </ul></div>`;
 }
@@ -416,12 +416,13 @@ function openPop(btn, p) {
   el.innerHTML = `<div class="pop-big"><div class="pop-stage"></div>
       <div class="pop-name"><b>${esc(nm(sp.name))}</b><small class="pop-kind"></small></div>
       <div class="pop-meta">${rarityLabel(sp.rarity)}${habs ? " · " + habs : ""}</div>
+      <p class="pop-perk"></p>
       ${oddsBlock(s)}
       <button class="pop-zoom">⤢ ${t("enlarge")}</button></div>
     <div class="pop-side"><div class="pop-h"><small>×${mine.length} · ${t("kinds", list.length)}</small>
       <button class="pop-x" aria-label="close">✕</button></div>
       <div class="pop-l">${rows}</div>
-      ${list.length > 1 ? `<p class="pop-hint">🎨 ${t("lookHint", (LANG === "de" ? "!aussehen " : "!look ") + nm(sp.name).toLowerCase())}</p>` : ""}
+      ${list.length > 1 ? `<p class="pop-hint"></p>` : ""}
       <button class="pop-all">${t("allOf")}</button></div>`;
   POP = { el, btn };
   btn.classList.add("open");
@@ -430,6 +431,11 @@ function openPop(btn, p) {
     POP.cur = c;
     el.querySelector(".pop-stage").innerHTML = sprite(s, variantOf(c), { scale: 6, shiny: c.shiny, xmas: c.xmas });
     el.querySelector(".pop-kind").textContent = labelOf(c);
+    const bp = buddyPerk({ species: s, element: c.element });
+    el.querySelector(".pop-perk").innerHTML = bp === t("noperk") ? bp : "🐾 " + bp;
+    const hint = el.querySelector(".pop-hint");
+    if (hint) hint.innerHTML = "🎨 " + t("lookHint", (LANG === "de" ? "!aussehen " : "!look ") + nm(sp.name).toLowerCase(),
+      c.shiny ? "shiny" : c.element ? nm(META.elements[c.element]).toLowerCase() : "normal");
     el.querySelectorAll(".pk").forEach(b => b.classList.toggle("sel", +b.dataset.i === i));
   };
   show(lookIdx);
@@ -533,7 +539,7 @@ function showHabitats() {
         <li>🔮 ${L("Will-o'-Wisp as buddy: legendaries 1 in 100 instead of 1 in 128", "Irrlicht als Buddy: Legendäre 1 zu 100 statt 1 zu 128")}</li>
         <li>🌱 ${L("First explore after a habitat change: more critters with an element (45% instead of 30%)", "Erste Erkundung nach einem Wechsel: mehr Critter mit Element (45% statt 30%)")}</li>
         <li>😴 ${L("First explore of a stream finds 2 critters", "Erste Erkundung eines Streams findet 2 Critter")}</li>
-        <li>🌀 ${L("Critter Swarm (now and then, and on raids): a bonus critter of one species, 50% per explore for 10 minutes. Nobody's odds go down.", "Critter-Schwarm (ab und zu und bei Raids): ein Bonus-Critter einer Art, 50 % pro Erkundung für 10 Minuten. Niemandes Chancen sinken.")}</li>
+        <li>🌀 ${L("Critter Swarm (now and then, and on raids): a bonus critter of one species, 50% per explore for 15 minutes. Nobody's odds go down.", "Critter-Schwarm (ab und zu und bei Raids): ein Bonus-Critter einer Art, 50 % pro Erkundung für 15 Minuten. Niemandes Chancen sinken.")}</li>
       </ul></section>
     <div class="habgrid">${order.map(x => x[1]).join("")}</div>`;
 }
@@ -1146,7 +1152,8 @@ function openCard(it, c, p) {
   // odds
   const pSp = habOdds(c.habitat)[c.species] || (sp.rarity === "legendary" ? 1 / 128 : (IDX.freq[c.habitat + "|" + c.species] || 1) / (IDX.habTot[c.habitat] || 1));
   const pEl = elOdds(c.habitat)[c.element || ""] || (IDX.elTot[c.element] || 1) / IDX.total, pSh = c.shiny ? 1 / 256 : 255 / 256;
-  const kindOdds = 1 / (pSp * pEl * pSh);
+  const pHat = !c.xmas ? 1 : (c.xmas === true || c.xmas === "red") ? 63 / 64 / 16 : 1 / 64 / 3;
+  const kindOdds = 1 / (pSp * pEl * pSh * pHat);
   const together = g.filter(x => x !== c);
   const rows = [
     [L("Found by", "Gefunden von"), plink(c.finder) + (c.finder !== c.owner && c.finder !== "-" ? ` <small>· ${L("now owned by", "gehört jetzt")} ${plink(c.owner)} (${L("gift, trade or duel", "Geschenk, Tausch oder Duell")})</small>` : "")],
@@ -1160,7 +1167,7 @@ function openCard(it, c, p) {
     fx.dust ? [L("Stardust from this explore", "Sternenstaub dieser Erkundung"), "✨ " + fx.dust] : null,
     [L("Finder's find no.", "Fund Nr. des Finders"), "#" + (fx.exp ? fmt(+fx.exp) + " " + L("(explore)", "(Erkundung)") : fmt(c.nthFind))],
     [L("History", "Geschichte"), L(`the ${ordinal(c.nthSpecies)} ${nm(sp.name)} ever found`, `der ${fmt(c.nthSpecies)}. ${nm(sp.name)} überhaupt`) + ` · ${L("this exact kind exists", "genau diese Sorte gibt es")} ${fmt(c.kindTotal)}×`],
-    [L("Odds of this exact kind", "Chance genau dieser Sorte"), `≈ ${t("oneIn", oneIn(kindOdds))} <small>(${L("species in this habitat", "Art in diesem Lebensraum")} ${(pSp * 100).toFixed(1)}% · ${L("element", "Element")} ${(pEl * 100).toFixed(1)}% · Shiny ${c.shiny ? "1/256" : "255/256"})</small>`],
+    [L("Odds of this exact kind", "Chance genau dieser Sorte"), `≈ ${t("oneIn", oneIn(kindOdds))} <small>(${L("species in this habitat", "Art in diesem Lebensraum")} ${(pSp * 100).toFixed(1)}% · ${L("element", "Element")} ${(pEl * 100).toFixed(1)}% · Shiny ${c.shiny ? "1/256" : "255/256"}${c.xmas ? ` · 🎅 ${L("hat", "Mütze")} ${pHat > 1 / 100 ? "1/16" : "1/192"}` : ""})</small>`],
   ].filter(Boolean);
   const el = document.createElement("div");
   el.className = "card";
