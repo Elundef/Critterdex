@@ -333,7 +333,7 @@ button.tile.open { border-color: var(--accent); }
 /* rare moments */
 .rare { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
 .rm { display: flex; align-items: center; gap: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 6px 16px 6px 8px; }
-.rm.top { border-color: var(--shiny); box-shadow: 0 0 14px rgba(255,226,122,.18); }
+.rm.rm-top { border-color: var(--shiny); box-shadow: 0 0 14px rgba(255,226,122,.18); }
 .rm-t { flex: 1; min-width: 0; }
 .rm-t a { text-decoration: none; }
 .rm-t small { display: block; color: var(--dim); font-size: 12.5px; }
@@ -475,3 +475,6 @@ button.tile.open { border-color: var(--accent); }
 .rarest-wrap { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
 .rarest .rare { margin-top: 8px; }
 .rarest-note { margin: 6px 4px 16px; }
+.rm-click { cursor: pointer; }
+.rm-click:hover, .rm-click.open { border-color: var(--accent); }
+.rare > .card { margin: 4px 0 8px; }

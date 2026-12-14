@@ -768,28 +768,45 @@ function critterOdds(c) {
   const pSp = habOdds(c.habitat)[c.species] || (sp.rarity === "legendary" ? 1 / 128 : (IDX.freq[c.habitat + "|" + c.species] || 1) / (IDX.habTot[c.habitat] || 1));
   const pEl = elOdds(c.habitat)[c.element || ""] || (IDX.elTot[c.element] || 1) / IDX.total, pSh = c.shiny ? 1 / 256 : 255 / 256;
   const pHat = !c.xmas ? 1 : (c.xmas === true || c.xmas === "red") ? 63 / 64 / 16 : 1 / 64 / 3;
-  return { pSp, pEl, pSh, pHat, odds: 1 / (pSp * pEl * pSh * pHat) };
+  // what helped this find (lure, bait, charm, swarm, paint) makes it less of a surprise
+  const fx = parseFx(c.fx), has = k => fx.list.includes(k), help = [];
+  let sP = pSp, eP = pEl, shP = pSh;
+  if (has("swarm")) { sP = 1; help.push("🌀 " + L("swarm bonus: species guaranteed", "Schwarm-Bonus: Art sicher")); }
+  else if (has("bait") && sp.rarity === "rare") { sP = Math.min(1, pSp * 2); help.push("🍖 " + L("bait: rare ×2", "Lockfutter: selten ×2")); }
+  if (fx.lureon && fx.lureon === c.element) { eP = 0.5 + 0.5 * pEl; help.push("🧲 " + L("lure: element ≥50%", "Köder: Element ≥50 %")); }
+  if (has("paint")) { eP = (elOdds(c.habitat)[""] || 0.7) * 0.1 / 9; help.push("🎨 " + L("paint splash", "Farbklecks")); }
+  if (has("charm") && c.shiny) { shP = 3 / 512; help.push("🍀 " + L("charm: shiny ×1.5", "Glücksbringer: Shiny ×1,5")); }
+  return { pSp: sP, pEl: eP, pSh: shP, pHat, help, odds: 1 / (sP * eP * shP * pHat) };
 }
 function rarestFinds(shiny, n = 10) {
   return DATA.players.filter(p => !p.hidden).flatMap(p => p.list.filter(c => c.finder === p.name && c.shiny === shiny).map(c => ({ c, who: p.name })))
     .map(x => ({ ...x, odds: critterOdds(x.c).odds })).sort((a, b) => b.odds - a.odds).slice(0, n);
 }
 
+let RARE_ROWS = [];
 function showRare() {
+  RARE_ROWS = [];
   const list = rareMoments().slice(0, 40);
   const odds = o => t("oneIn", o >= 1e6 ? (o / 1e6).toLocaleString(LANG, { maximumFractionDigits: 1 }) + (LANG === "de" ? " Mio." : " million")
     : Math.round(o).toLocaleString(LANG));
   const rarest = (title, rows) => `<section class="board rarest"><h3>${title}</h3>${rows.length ? `<div class="rare">${rows.map((x, i) =>
-    `<div class="rm${i < 3 ? " top" : ""}">${sprite(x.c.species, variantOf(x.c), { scale: 2, shiny: x.c.shiny, xmas: x.c.xmas })}
+    `<div class="rm rm-click${i < 3 ? " rm-top" : ""}" data-k="${RARE_ROWS.push(x) - 1}" tabindex="0">${sprite(x.c.species, variantOf(x.c), { scale: 2, shiny: x.c.shiny, xmas: x.c.xmas })}
       <div class="rm-t"><b>${esc(critterName(x.c))}</b>${x.c.nick ? ` “${esc(x.c.nick)}”` : ""}<small>${plink(x.who)} · ${esc(x.c.date)}</small></div>
       <div class="rm-o">${odds(x.odds)}</div></div>`).join("")}</div>` : `<p class="empty">${t("rmNone")}</p>`}</section>`;
   $("#app").innerHTML = `
     <div class="rarest-wrap">${rarest("💎 " + L("Rarest finds", "Seltenste Funde"), rarestFinds(false))}${rarest("✨ " + L("Rarest shinies", "Seltenste Shinys"), rarestFinds(true))}</div>
     <p class="hint rarest-note">${esc(L("Odds of that exact critter: species in its habitat × element × shiny × Christmas hat.", "Chance genau dieses Critters: Art im Lebensraum × Element × Shiny × Weihnachtsmütze."))}</p>
     <section class="board howto"><h3>🍀 ${t("rareTab")}</h3><p class="hint">${t("rareIntro")}</p></section>
-    <div class="rare">${list.map((x, i) => `<div class="rm${i < 3 ? " top" : ""}">${sprite(x.c.species, variantOf(x.c), { scale: 2, shiny: x.c.shiny, xmas: x.c.xmas })}
+    <div class="rare">${list.map((x, i) => `<div class="rm rm-click${i < 3 ? " rm-top" : ""}" data-k="${RARE_ROWS.push(x) - 1}" tabindex="0">${sprite(x.c.species, variantOf(x.c), { scale: 2, shiny: x.c.shiny, xmas: x.c.xmas })}
       <div class="rm-t"><b>${plink(x.who)}</b> · ${esc(x.text)}<small>${esc(critterName(x.c))} · ${esc(x.date)}</small></div>
       <div class="rm-o">${odds(x.odds)}</div></div>`).join("") || `<p class="empty">${t("rmNone")}</p>`}</div>`;
+  $("#app").querySelectorAll(".rm-click").forEach(row => row.onclick = e => {
+    if (e.target.closest("a")) return;
+    const x = RARE_ROWS[+row.dataset.k], owner = DATA.players.find(p => p.list.includes(x.c));
+    openCard(row, x.c, owner);
+    const wrap = row.closest(".rarest-wrap");                  // the two side-by-side tables: card goes full width below them
+    if (CARD && wrap) { wrap.after(CARD.el); CARD.el.scrollIntoView({ behavior: "smooth", block: "nearest" }); }
+  });
 }
 
 // ------------------------------------------------------------------ skill tree + duels
@@ -1224,7 +1241,7 @@ function openCard(it, c, p) {
     if (SPECIES[bs]) buddy = `${sprite(bs, be || (bsh ? "shiny" : "normal"), { scale: 1, shiny: !!bsh })} ${esc((be && META.elements[be] ? META.elements[be].icon + " " + nm(META.elements[be]) + " " : "") + nm(SPECIES[bs].name))}`;
   }
   // odds
-  const { pSp, pEl, pHat, odds: kindOdds } = critterOdds(c);
+  const { pSp, pEl, pHat, help, odds: kindOdds } = critterOdds(c);
   const together = g.filter(x => x !== c);
   const rows = [
     [L("Found by", "Gefunden von"), plink(c.finder) + (c.finder !== c.owner && c.finder !== "-" ? ` <small>· ${L("now owned by", "gehört jetzt")} ${plink(c.owner)} (${L("gift, trade or duel", "Geschenk, Tausch oder Duell")})</small>` : "")],
@@ -1238,7 +1255,7 @@ function openCard(it, c, p) {
     fx.dust ? [L("Stardust from this explore", "Sternenstaub dieser Erkundung"), "✨ " + fx.dust] : null,
     [L("Finder's find no.", "Fund Nr. des Finders"), "#" + (fx.exp ? fmt(+fx.exp) + " " + L("(explore)", "(Erkundung)") : fmt(c.nthFind))],
     [L("History", "Geschichte"), L(`the ${ordinal(c.nthSpecies)} ${nm(sp.name)} ever found`, `der ${fmt(c.nthSpecies)}. ${nm(sp.name)} überhaupt`) + ` · ${L("this exact kind exists", "genau diese Sorte gibt es")} ${fmt(c.kindTotal)}×`],
-    [L("Odds of this exact kind", "Chance genau dieser Sorte"), `≈ ${t("oneIn", oneIn(kindOdds))} <small>(${L("species in this habitat", "Art in diesem Lebensraum")} ${(pSp * 100).toFixed(1)}% · ${L("element", "Element")} ${(pEl * 100).toFixed(1)}% · Shiny ${c.shiny ? "1/256" : "255/256"}${c.xmas ? ` · 🎅 ${L("hat", "Mütze")} ${pHat > 1 / 100 ? "1/16" : "1/192"}` : ""})</small>`],
+    [L("Odds of this exact kind", "Chance genau dieser Sorte"), `≈ ${t("oneIn", oneIn(kindOdds))} <small>(${L("species in this habitat", "Art in diesem Lebensraum")} ${(pSp * 100).toFixed(1)}% · ${L("element", "Element")} ${(pEl * 100).toFixed(1)}% · Shiny ${c.shiny ? "1/256" : "255/256"}${c.xmas ? ` · 🎅 ${L("hat", "Mütze")} ${pHat > 1 / 100 ? "1/16" : "1/192"}` : ""}${help.length ? " · " + L("helped by", "geholfen durch") + ": " + help.map(esc).join(", ") : ""})</small>`],
   ].filter(Boolean);
   const el = document.createElement("div");
   el.className = "card";
