@@ -223,7 +223,7 @@ function tickerItems(d) {
   return (d.players || []).flatMap(p => (p.critters || []).map(a => ({ num: a[0], species: a[1], element: a[2] || "", shiny: !!a[3],
       finder: a[4], time: a[5], xmas: a[9] ? HAT_COLORS[a[9] - 1] || "red" : false, mods: a[10] || "", key: p.name + "#" + a[0] })))
     .filter(c => SPECIES[c.species] && c.finder && c.finder !== "-")
-    .sort((a, b) => String(b.time).localeCompare(String(a.time))).slice(0, 12);
+    .sort((a, b) => String(b.time).localeCompare(String(a.time))).slice(0, 20);
 }
 function renderTicker(d) {
   const box = $("#ticker");
@@ -234,27 +234,64 @@ function renderTicker(d) {
   const fresh = TICK_SEEN ? new Set(TICK.filter(c => !TICK_SEEN.has(c.key)).map(c => c.key)) : new Set();
   TICK_SEEN = new Set(TICK.map(c => c.key));
   box.innerHTML = `<span class="tk-h">🐾 ${esc(L("Latest finds", "Neueste Funde"))}</span>` + TICK.map((c, i) =>
-    `<a class="tk${fresh.has(c.key) ? " tk-new" : ""}${i === 0 ? " tk-first" : ""}" href="#player=${encodeURIComponent(c.finder)}" title="${esc(c.finder)}">
+    `<a class="tk${fresh.has(c.key) ? " tk-new" : ""}${i === 0 ? " tk-first" : ""}" href="#player=${encodeURIComponent(c.key.slice(0, c.key.lastIndexOf("#")))}" data-k="${esc(c.key)}" title="${esc(c.finder)}">
       ${sprite(c.species, variantOf(c), { scale: 1.5, shiny: c.shiny, xmas: c.xmas, mod: c.mods })}
       <span><b>${esc(critterName(c))}</b><small>${esc(c.finder)} · ${esc(ago(Math.max(0, Date.now() - new Date(c.time))))}</small></span></a>`).join("");
   if (fresh.size) box.scrollTo({ left: 0, behavior: "smooth" });
+  // clicking a find opens its owner's page with that critter's card open
+  box.onclick = e => {
+    const a = e.target.closest(".tk[data-k]"); if (!a) return;
+    e.preventDefault();
+    const k = a.dataset.k, owner = k.slice(0, k.lastIndexOf("#"));
+    PENDING_CARD = +k.slice(k.lastIndexOf("#") + 1);
+    const h = "#player=" + encodeURIComponent(owner);
+    if (location.hash === h) openPendingCard(); else location.hash = h;
+  };
 }
-async function pollData() {
+let PENDING_CARD = null;
+function openPendingCard() {
+  const n = PENDING_CARD; PENDING_CARD = null;
+  if (n == null || !$("#list")) return;
+  setTimeout(() => {
+    let it = $(`#list .item[data-num="${n}"]`);
+    if (!it && FILTER !== "all") { const b = $('#filters .chip[data-k="all"]'); if (b) b.click(); it = $(`#list .item[data-num="${n}"]`); }
+    if (!it) return;
+    if (!it.classList.contains("open")) it.click();
+    it.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, 60);
+}
+// live updates, two sources, the newer one wins:
+//  · raw file every 20 s (no limit; GitHub may cache it for a while)
+//  · GitHub API (always fresh, 60 asks/hour per visitor): spaced by the limit it reports, about once a minute
+let POLL_LAST = "", API_NEXT = 20000;
+function applyData(d) {
+  if (!d || !d.updated || (POLL_LAST && d.updated <= POLL_LAST)) return;
+  POLL_LAST = d.updated;
+  Object.assign(DATA, { habitat: d.habitat, habitatSince: d.habitatSince, swarm: d.swarm });   // keeps the countdown right
+  header();
+  renderTicker(d);
+}
+async function pollSource(api) {
   if (document.hidden || !DATA) return;
-  for (const url of dataUrls()) {
+  if (!POLL_LAST) POLL_LAST = DATA.updated || "";
+  const urls = dataUrls().filter(x => (Array.isArray(x) ? x[0] : x).includes(api ? "api.github.com" : "raw.githubusercontent.com"));
+  if (!urls.length && !api) urls.push("critters-data.json");                    // local preview
+  for (const url of urls) {
     const [u, opts] = Array.isArray(url) ? url : [url, {}];
     try {
       const r = await fetch(u, { cache: "no-store", ...opts });
-      if (!r.ok) continue;
-      const d = await r.json();
-      Object.assign(DATA, { habitat: d.habitat, habitatSince: d.habitatSince, swarm: d.swarm });   // keeps the countdown right
-      header();
-      renderTicker(d);
-      return;
-    } catch { /* next */ }
+      if (api) {
+        const left = r.headers.get("x-ratelimit-remaining"), reset = +r.headers.get("x-ratelimit-reset") * 1000;
+        API_NEXT = left != null && reset ? Math.min(600000, Math.max(20000, (reset - Date.now()) / Math.max(1, +left - 6))) : 120000;
+      }
+      if (r.ok) applyData(await r.json());
+    } catch { if (api) API_NEXT = 120000; }
   }
 }
-setInterval(pollData, 90000);
+const pollData = () => Promise.all([pollSource(false), pollSource(true)]);
+setInterval(() => pollSource(false), 20000);
+(function apiLoop() { setTimeout(async () => { await pollSource(true); apiLoop(); }, API_NEXT); })();
+document.addEventListener("visibilitychange", () => { if (!document.hidden) pollSource(false); });   // back on the tab: check right away
 setInterval(() => renderTicker(), 30000);   // "x min ago"
 
 // ⏳ habitat countdown: a new habitat every 45 min (from the last change Streamer.bot exported)
@@ -440,6 +477,7 @@ function showPlayer(name) {
 
   FILTER = "all"; SHOWN = 120;
   renderFilters(p); renderList(p);
+  if (PENDING_CARD != null) openPendingCard();
   $("#app").querySelectorAll(".tile[data-species]").forEach(b => b.onclick = e => { e.stopPropagation(); openPop(b, p); });
   $("#more").onclick = () => { SHOWN += 240; renderList(p); };
   const hb = $("#histbtn");
@@ -643,17 +681,17 @@ async function downloadGif(s, c) {
   }
   saveGif(gifEncode(frames, W, H, 22), c);
 }
-function saveGif(bytes, c) {
-  const blob = new Blob([bytes], { type: "image/gif" });
+function saveGif(bytes, c, ext = "gif") {
+  const blob = bytes instanceof Blob ? bytes : new Blob([bytes], { type: "image/" + ext });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = [c.nick, critterName(c).replace(/[^\p{L}\p{N} ]+/gu, " ")].filter(Boolean).join(" ").trim().replace(/\s+/g, "_") + ".gif";
+  a.download = [c.nick, critterName(c).replace(/[^\p{L}\p{N} ]+/gu, " ")].filter(Boolean).join(" ").trim().replace(/\s+/g, "_") + "." + ext;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 // GIF with the website's effects drawn in: element glow + particles, shiny twinkles, hat, and the special looks.
 // Glow and ghost need soft edges, so this one has the site's dark background.
-async function downloadGifFx(s, c) {
+async function downloadGifFx(s, c, apng = false) {
   const img = await loadImg(`sprites/${s}.png`);
   const variant = variantOf(c), fs = img.width / 8, row = Math.max(0, (META.sprite_rows || []).indexOf(variant));
   let hat = null;
@@ -704,7 +742,8 @@ async function downloadGifFx(s, c) {
       sx.putImageData(d, 0, 0);
     }
     // 2) the scene
-    ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; ctx.fillStyle = BG; ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+    if (apng) ctx.clearRect(0, 0, W, H); else { ctx.fillStyle = BG; ctx.fillRect(0, 0, W, H); }
     const dw = S * size, dh = (S + top) * size, ground = H - S * .14;
     let x0 = (W - dw) / 2, y0 = ground - dh;
     if (mods.includes("ghost")) y0 -= Math.sin(t * Math.PI * 2) * 3 * px * size;
@@ -746,7 +785,37 @@ async function downloadGifFx(s, c) {
     ctx.globalAlpha = 1;
     frames.push(ctx.getImageData(0, 0, W, H).data);
   }
-  saveGif(gifEncode(frames, W, H, delay, BG), c);
+  if (apng) saveGif(await apngEncode(frames, W, H, delay), c, "png");
+  else saveGif(gifEncode(frames, W, H, delay, BG), c);
+}
+// animated PNG: full colours and soft see-through edges (glow!), plays in browsers and Discord
+async function apngEncode(frames, w, h, delayCs) {
+  const CRC = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; CRC[n] = c >>> 0; }
+  const crc = (bytes) => { let c = 0xFFFFFFFF; for (let i = 0; i < bytes.length; i++) c = CRC[(c ^ bytes[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  const u32 = v => [(v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255], u16 = v => [(v >> 8) & 255, v & 255];
+  const parts = [new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])];
+  const chunk = (type, data) => {
+    const td = new Uint8Array(4 + data.length); for (let i = 0; i < 4; i++) td[i] = type.charCodeAt(i); td.set(data, 4);
+    parts.push(new Uint8Array(u32(data.length)), td, new Uint8Array(u32(crc(td))));
+  };
+  const zlib = async raw => new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer());
+  chunk("IHDR", new Uint8Array([...u32(w), ...u32(h), 8, 6, 0, 0, 0]));          // 8-bit RGBA
+  chunk("acTL", new Uint8Array([...u32(frames.length), ...u32(0)]));            // loop forever
+  let seq = 0;
+  for (let f = 0; f < frames.length; f++) {
+    const d = frames[f], raw = new Uint8Array(h * (w * 4 + 1));
+    for (let y = 0; y < h; y++) {                                              // "Sub" filter per row: smaller files
+      const o = y * (w * 4 + 1), src = y * w * 4; raw[o] = 1;
+      for (let x = 0; x < w * 4; x++) raw[o + 1 + x] = (d[src + x] - (x >= 4 ? d[src + x - 4] : 0)) & 255;
+    }
+    chunk("fcTL", new Uint8Array([...u32(seq++), ...u32(w), ...u32(h), ...u32(0), ...u32(0), ...u16(delayCs), ...u16(100), 1, 0]));
+    const z = await zlib(raw);
+    if (f === 0) chunk("IDAT", z);
+    else { const fd = new Uint8Array(4 + z.length); fd.set(u32(seq++)); fd.set(z, 4); chunk("fdAT", fd); }
+  }
+  chunk("IEND", new Uint8Array(0));
+  return new Blob(parts, { type: "image/png" });
 }
 
 // tiny GIF89a encoder: one palette for all frames, index 0 = transparent, loops forever
@@ -856,14 +925,14 @@ function zoom(s, c, label) {
   const scale = Math.max(4, Math.floor(Math.min(window.innerWidth * 0.8, window.innerHeight * 0.7) / 32));
   z.innerHTML = `<div class="zoom-in">${sprite(s, variantOf(c), { scale, shiny: c.shiny, xmas: c.xmas, mod: c.mods })}
     <div class="zoom-t"><b>${esc(nm(SPECIES[s].name))}</b> ${esc(label)}</div>
-    <div><button class="zoom-dl" data-fx="0">⬇ ${esc(L("Download GIF", "GIF herunterladen"))}</button></div><small>${t("clickClose")}</small></div>`;
+    <div><button class="zoom-dl" data-fx="png">⬇ ${esc(L("Animated PNG with effects", "Animiertes PNG mit Effekten"))}</button> <button class="zoom-dl" data-fx="0">⬇ ${esc(L("GIF", "GIF"))}</button></div><small>${t("clickClose")}</small></div>`;
   const close = () => { z.remove(); document.removeEventListener("keydown", esc2); };
   const esc2 = e => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
   z.onclick = e => { e.stopPropagation(); if (e.target.closest(".zoom-dl")) return; close(); };
   z.querySelectorAll(".zoom-dl").forEach(btn => btn.onclick = async e => {
     const b = e.currentTarget, txt = b.textContent; b.disabled = true; b.textContent = "⏳ …";
     await new Promise(r => setTimeout(r, 30));
-    try { await (b.dataset.fx === "1" ? downloadGifFx(s, c) : downloadGif(s, c)); } catch (err) { console.error(err); }
+    try { await (b.dataset.fx === "png" ? downloadGifFx(s, c, true) : b.dataset.fx === "1" ? downloadGifFx(s, c) : downloadGif(s, c)); } catch (err) { console.error(err); }
     b.disabled = false; b.textContent = txt;
   });
   document.addEventListener("keydown", esc2, true);
