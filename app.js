@@ -37,7 +37,7 @@ const TXT = {
         noEl: "Critters without an element have no advantage and no weakness.", common: "common", uncommon: "uncommon", rare: "rare",
         rareTab: "Rare moments", rareIntro: "The luckiest things that happened in chat, with the odds of them happening. The odds are worked out from the game's real chances (shiny 1 in 256, legendary 1 in 128 in its habitat, double finds from the skill tree).",
         oneIn: "1 in {0}", rmShinyLeg: "✨ shiny and 👑 legendary only {0} finds apart", rmShinyLegSame: "a ✨ shiny 👑 legendary!",
-        rmDoubleLeg: "👑 legendary in a double find (Double Find {0}: {1}%)", rmTwoShiny: "two ✨ shinies only {0} finds apart", rmTwoLeg: "two 👑 legendaries only {0} finds apart",
+        rmDoubleLeg: "👑 legendary in a double find (Double Find chance then: {0}%)", rmDoubleLegOld: "👑 legendary in a double find (chance then unknown, today {0}%)", rmTwoShiny: "two ✨ shinies only {0} finds apart", rmTwoLeg: "two 👑 legendaries only {0} finds apart",
         rmFastShiny: "✨ shiny after only {0} tries", rmSame: "{0}× {1} in a row", rmPlain: "{0}× {1} in a row, none of them with an element",
         rmNone: "Nothing rare yet. Keep exploring!", noneEl: "Normal", deletedPlayer: "deleted player" },
   de: { find: "Spieler suchen…", tagline: "Erkunde im Chat, sammle alle {0} Critter, jage Shinies.",
@@ -72,7 +72,7 @@ const TXT = {
         noEl: "Critter ohne Element haben keinen Vorteil und keine Schwäche.", common: "häufig", uncommon: "ungewöhnlich", rare: "selten",
         rareTab: "Seltene Momente", rareIntro: "Die glücklichsten Momente im Chat, mit der Chance, dass so etwas passiert. Gerechnet mit den echten Chancen des Spiels (Shiny 1 zu 256, Legendär 1 zu 128 im eigenen Lebensraum, Doppelfunde aus dem Skilltree).",
         oneIn: "1 zu {0}", rmShinyLeg: "✨ Shiny und 👑 Legendär nur {0} Funde auseinander", rmShinyLegSame: "ein ✨ shiny 👑 Legendärer!",
-        rmDoubleLeg: "👑 Legendär in einem Doppelfund (Doppelfund {0}: {1} %)", rmTwoShiny: "zwei ✨ Shinies nur {0} Funde auseinander", rmTwoLeg: "zwei 👑 Legendäre nur {0} Funde auseinander",
+        rmDoubleLeg: "👑 Legendär in einem Doppelfund (Doppelfund-Chance damals: {0} %)", rmDoubleLegOld: "👑 Legendär in einem Doppelfund (Chance damals unbekannt, heute {0} %)", rmTwoShiny: "zwei ✨ Shinies nur {0} Funde auseinander", rmTwoLeg: "zwei 👑 Legendäre nur {0} Funde auseinander",
         rmFastShiny: "✨ Shiny nach nur {0} Versuchen", rmSame: "{0}× {1} hintereinander", rmPlain: "{0}× {1} hintereinander, kein einziger mit Element",
         rmNone: "Noch nichts Seltenes. Weiter erkunden!", noneEl: "Normal", deletedPlayer: "gelöschter Spieler" },
 };
@@ -332,7 +332,7 @@ const CMD_GROUPS = [
     ["!habitat", "where we are now and when it changes", "wo wir gerade sind und wann es wechselt"],
     ["!critterdex", "your collection in chat (!critterdex @name for someone else's)", "deine Sammlung im Chat (!critterdex @name für die von jemand anderem)"],
     ["!critters 2", "list your critters (page 2, 3 …)", "deine Critter auflisten (Seite 2, 3 …)"],
-    ["!critter #12", "details of one critter by its number", "Details zu einem Critter über seine Nummer"],
+    ["!critter #12", "details of one critter by its number: personality, favourite food and dex entry too", "Details zu einem Critter über seine Nummer, auch Persönlichkeit, Lieblingsessen und Dex-Eintrag"],
     ["!show #12", "show one of your critters big on stream", "einen deiner Critter groß im Stream zeigen"]]],
   ["🐾", "Your critters", "Deine Critter", [
     ["!buddy #12", "pick your buddy: it gives a perk from its element, legendaries an extra one of their own", "Buddy wählen: er gibt einen Bonus seines Elements, Legendäre zusätzlich einen eigenen"],
@@ -1133,18 +1133,22 @@ function rareMoments() {
       for (let k = 1; k < list.length; k++) if (d === null || list[k] - list[k - 1] < d) { d = list[k] - list[k - 1]; at = list[k]; }
       if (d !== null && d <= 40) add(1 / ((d + 1) * d / 2 * pr * pr), t(key, d), mine[at]);
     }
-    // legendary in a double find: two finds in the same second that are not the first explore of the day (Well Rested)
-    const dbl = (p.skills.double || 0) * 1.5;
-    if (dbl > 0) {
-      const firstOfDay = new Set();
-      mine.forEach(c => { if (!firstOfDay.has(c.date)) firstOfDay.add(c.date + "|" + c.time); firstOfDay.add(c.date); });
-      const byTime = {};
-      mine.forEach(c => (byTime[c.time] = byTime[c.time] || []).push(c));
-      Object.values(byTime).forEach(g => {
-        if (g.length >= 2 && !firstOfDay.has(g[0].date + "|" + g[0].time) && g.some(isLeg))
-          add(1 / (dbl / 100 * P_LEG), t("rmDoubleLeg", p.skills.double, dbl.toLocaleString(LANG)), g.find(isLeg));
-      });
-    }
+    // legendary in a double find. Recorded finds say "double" (and since 14 Dec 2026 "dbl:<per mille>", the chance at that moment);
+    // older finds are guessed: two finds in the same second that are not the first explore of the day, chance then unknown
+    const dblNow = (p.skills.double || 0) * 1.5;
+    const firstOfDay = new Set();
+    mine.forEach(c => { if (!firstOfDay.has(c.date)) firstOfDay.add(c.date + "|" + c.time); firstOfDay.add(c.date); });
+    const byTime = {};
+    mine.forEach(c => (byTime[c.time] = byTime[c.time] || []).push(c));
+    Object.values(byTime).forEach(g => {
+      if (g.length < 2 || !g.some(isLeg)) return;
+      const fx = parseFx(g[0].fx);
+      const wasDouble = g[0].fx ? fx.list.includes("double") : !firstOfDay.has(g[0].date + "|" + g[0].time);
+      if (!wasDouble) return;
+      const then = fx.dbl ? +fx.dbl / 10 : 0;
+      if (then > 0) add(1 / (then / 100 * P_LEG), t("rmDoubleLeg", then.toLocaleString(LANG)), g.find(isLeg));
+      else if (dblNow > 0) add(1 / (dblNow / 100 * P_LEG), t("rmDoubleLegOld", dblNow.toLocaleString(LANG)), g.find(isLeg));
+    });
     // fastest shiny
     mine.filter(c => c.shiny && c.tries > 0 && c.tries <= 40).forEach(c => add(1 / (1 - Math.pow(1 - P_SHINY, c.tries)), t("rmFastShiny", c.tries), c));
     // the same critter several times in a row (same habitat)
