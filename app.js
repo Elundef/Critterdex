@@ -761,11 +761,31 @@ function rareMoments() {
   return out.filter(x => x.odds >= 20).sort((a, b) => b.odds - a.odds);
 }
 
+// how rare this exact critter is: species in its habitat × element × shiny × Christmas hat
+function critterOdds(c) {
+  if (!IDX) buildIdx();
+  const sp = SPECIES[c.species];
+  const pSp = habOdds(c.habitat)[c.species] || (sp.rarity === "legendary" ? 1 / 128 : (IDX.freq[c.habitat + "|" + c.species] || 1) / (IDX.habTot[c.habitat] || 1));
+  const pEl = elOdds(c.habitat)[c.element || ""] || (IDX.elTot[c.element] || 1) / IDX.total, pSh = c.shiny ? 1 / 256 : 255 / 256;
+  const pHat = !c.xmas ? 1 : (c.xmas === true || c.xmas === "red") ? 63 / 64 / 16 : 1 / 64 / 3;
+  return { pSp, pEl, pSh, pHat, odds: 1 / (pSp * pEl * pSh * pHat) };
+}
+function rarestFinds(shiny, n = 10) {
+  return DATA.players.filter(p => !p.hidden).flatMap(p => p.list.filter(c => c.finder === p.name && c.shiny === shiny).map(c => ({ c, who: p.name })))
+    .map(x => ({ ...x, odds: critterOdds(x.c).odds })).sort((a, b) => b.odds - a.odds).slice(0, n);
+}
+
 function showRare() {
   const list = rareMoments().slice(0, 40);
   const odds = o => t("oneIn", o >= 1e6 ? (o / 1e6).toLocaleString(LANG, { maximumFractionDigits: 1 }) + (LANG === "de" ? " Mio." : " million")
     : Math.round(o).toLocaleString(LANG));
+  const rarest = (title, rows) => `<section class="board rarest"><h3>${title}</h3>${rows.length ? `<div class="rare">${rows.map((x, i) =>
+    `<div class="rm${i < 3 ? " top" : ""}">${sprite(x.c.species, variantOf(x.c), { scale: 2, shiny: x.c.shiny, xmas: x.c.xmas })}
+      <div class="rm-t"><b>${esc(critterName(x.c))}</b>${x.c.nick ? ` “${esc(x.c.nick)}”` : ""}<small>${plink(x.who)} · ${esc(x.c.date)}</small></div>
+      <div class="rm-o">${odds(x.odds)}</div></div>`).join("")}</div>` : `<p class="empty">${t("rmNone")}</p>`}</section>`;
   $("#app").innerHTML = `
+    <div class="rarest-wrap">${rarest("💎 " + L("Rarest finds", "Seltenste Funde"), rarestFinds(false))}${rarest("✨ " + L("Rarest shinies", "Seltenste Shinys"), rarestFinds(true))}</div>
+    <p class="hint rarest-note">${esc(L("Odds of that exact critter: species in its habitat × element × shiny × Christmas hat.", "Chance genau dieses Critters: Art im Lebensraum × Element × Shiny × Weihnachtsmütze."))}</p>
     <section class="board howto"><h3>🍀 ${t("rareTab")}</h3><p class="hint">${t("rareIntro")}</p></section>
     <div class="rare">${list.map((x, i) => `<div class="rm${i < 3 ? " top" : ""}">${sprite(x.c.species, variantOf(x.c), { scale: 2, shiny: x.c.shiny, xmas: x.c.xmas })}
       <div class="rm-t"><b>${plink(x.who)}</b> · ${esc(x.text)}<small>${esc(critterName(x.c))} · ${esc(x.date)}</small></div>
@@ -1204,10 +1224,7 @@ function openCard(it, c, p) {
     if (SPECIES[bs]) buddy = `${sprite(bs, be || (bsh ? "shiny" : "normal"), { scale: 1, shiny: !!bsh })} ${esc((be && META.elements[be] ? META.elements[be].icon + " " + nm(META.elements[be]) + " " : "") + nm(SPECIES[bs].name))}`;
   }
   // odds
-  const pSp = habOdds(c.habitat)[c.species] || (sp.rarity === "legendary" ? 1 / 128 : (IDX.freq[c.habitat + "|" + c.species] || 1) / (IDX.habTot[c.habitat] || 1));
-  const pEl = elOdds(c.habitat)[c.element || ""] || (IDX.elTot[c.element] || 1) / IDX.total, pSh = c.shiny ? 1 / 256 : 255 / 256;
-  const pHat = !c.xmas ? 1 : (c.xmas === true || c.xmas === "red") ? 63 / 64 / 16 : 1 / 64 / 3;
-  const kindOdds = 1 / (pSp * pEl * pSh * pHat);
+  const { pSp, pEl, pHat, odds: kindOdds } = critterOdds(c);
   const together = g.filter(x => x !== c);
   const rows = [
     [L("Found by", "Gefunden von"), plink(c.finder) + (c.finder !== c.owner && c.finder !== "-" ? ` <small>· ${L("now owned by", "gehört jetzt")} ${plink(c.owner)} (${L("gift, trade or duel", "Geschenk, Tausch oder Duell")})</small>` : "")],
