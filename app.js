@@ -696,21 +696,41 @@ async function downloadGifFx(s, c, apng = false) {
   const variant = variantOf(c), fs = img.width / 8, row = Math.max(0, (META.sprite_rows || []).indexOf(variant));
   let hat = null;
   if (c.xmas) try { hat = await loadImg(`sprites/hats/${s}.png`); } catch (e) { hat = null; }
-  const mods = looksOf(c), glowCol = META.element_glow[variant] || (c.shiny ? "#ffe27a" : "");
+  const mods = looksOf(c), glowCol = META.element_glow[variant] || "";      // like the site: only element critters glow
   const k = Math.max(2, Math.round(192 / fs)), S = fs * k, px = k * fs / 32;  // px = one "site pixel" at this size
   const size = mods.includes("tiny") ? .55 : mods.includes("giant") ? 1.45 : 1, BG = "#1b1730";
-  const N = 32, delay = 11;                                                    // 32 frames · 0.11 s = 3.52 s = two walk cycles
+  // the particles are the website's own: a hidden copy of the critter is put on the page, its CSS animations are paused
+  // and stepped frame by frame, and every particle is drawn from what the browser computes (position, turn, colour, shape)
+  const probe = document.createElement("div");
+  probe.style.cssText = "position:fixed;left:-10000px;top:0;pointer-events:none";
+  probe.innerHTML = sprite(s, variant, { scale: px, shiny: c.shiny, mod: mods.filter(m => m === "holo" || m === "glitch").join(",") });
+  document.body.appendChild(probe);
+  const pspr = probe.querySelector(".spr"), parts = [...pspr.querySelectorAll(".pt, .tw, .hs, .gp")];
+  const anims = pspr.getAnimations({ subtree: true });
+  anims.forEach(a => a.pause());
+  // loop length: long enough that every particle animation ends where it started
+  const durs = [...new Set(anims.filter(a => a.effect && a.effect.target !== pspr && !(a.effect.target.classList || { contains: () => 0 }).contains("gs"))
+    .map(a => Math.round(+a.effect.getTiming().duration || 0)).filter(d => d > 0))];
+  let L = 3520;
+  if (durs.length) {
+    const mx = Math.max(...durs);
+    L = mx * 2;
+    for (let m = 1; m <= 6; m++) { const c2 = mx * m; if (c2 >= 2800 && durs.every(d => { const q = c2 / d; return Math.abs(q - Math.round(q)) < .03; })) { L = c2; break; } }
+    if (L > 9000) L = mx * Math.max(1, Math.round(3500 / mx));
+  }
+  const N = Math.max(16, Math.round(L / 90)), delay = L / N / 10;              // ~11 frames a second
   const hw = hat ? hat.width / 8 : 0, hh = hat ? hat.height / 4 : 0, hr = hat ? Math.max(0, HAT_COLORS.indexOf(c.xmas === true ? "red" : c.xmas)) : 0;
   const hatH = hat ? Math.round(hh * fs / hw * k) : 0, top = hat ? hatH - S : 0;
   const W = Math.round(S * Math.max(1.55, size * 1.3)), H = Math.round(Math.max(S * 1.6, (S + top) * size + S * .5));   // room for giant + hat + glow
   const mk = (w, h) => { const cv = document.createElement("canvas"); cv.width = w; cv.height = h; const x = cv.getContext("2d", { willReadFrequently: true }); x.imageSmoothingEnabled = false; return [cv, x]; };
   const [cv, ctx] = mk(W, H), [sc, sx] = mk(S, S + top), [tc, tx] = mk(S, S + top);
+  const [lc, lx] = mk(W, H), [lc2, lx2] = mk(W, H);
   const rnd = n => (Math.sin(n * 12.9898) * 43758.5453) % 1;
   const star = (x, y, r, col, a) => { ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = col; ctx.beginPath();
     for (let i = 0; i < 8; i++) { const ang = i * Math.PI / 4, rr = i % 2 ? r * .28 : r; ctx.lineTo(x + Math.sin(ang) * rr, y - Math.cos(ang) * rr); } ctx.fill(); ctx.restore(); };
   const frames = [];
   for (let f = 0; f < N; f++) {
-    const t = f / N, wf = f % 8;
+    const t = f / N, T = t * L, wf = Math.floor(T / 220) % 8, g32 = Math.floor(t * 32);
     // 1) the critter (+ hat) on its own canvas, with the colour looks applied
     sx.clearRect(0, 0, S, S + top);
     sx.drawImage(img, wf * fs, row * fs, fs, fs, 0, top, S, S);
@@ -747,48 +767,96 @@ async function downloadGifFx(s, c, apng = false) {
     const dw = S * size, dh = (S + top) * size, ground = H - S * .14;
     let x0 = (W - dw) / 2, y0 = ground - dh;
     if (mods.includes("ghost")) y0 -= Math.sin(t * Math.PI * 2) * 3 * px * size;
-    if (mods.includes("glitch") && [9, 10, 22].includes(f)) x0 += (f === 22 ? -1 : 1) * px * size;
+    if (mods.includes("glitch") && [9, 10, 22].includes(g32)) x0 += (g32 === 22 ? -1 : 1) * px * size;
     const alpha = mods.includes("ghost") ? .55 - .2 * (Math.sin(t * Math.PI * 2) + 1) / 2 : 1;
-    // glow behind (element, shiny gold, ghost blue)
-    const gcol = mods.includes("ghost") ? "rgba(190,220,255,.8)" : glowCol;
-    if (gcol) { ctx.save(); ctx.globalAlpha = alpha; ctx.shadowColor = gcol; ctx.shadowBlur = 12 * px * size; ctx.drawImage(sc, x0, y0, dw, dh); ctx.shadowBlur = 4 * px * size; ctx.drawImage(sc, x0, y0, dw, dh); ctx.restore(); }
     // glitched: red / cyan split behind the critter
     if (mods.includes("glitch")) {
-      const flick = [5, 6, 17, 27].includes(f) ? 0 : [12, 13].includes(f) ? 2 : [20].includes(f) ? -1 : 1;
-      if (flick) for (const [dx, col] of [[flick, "rgba(5,217,232,.8)"], [-flick, "rgba(255,42,109,.8)"]]) {
+      const flick = [5, 6, 17, 27].includes(g32) ? 0 : [12, 13].includes(g32) ? 2 : [20].includes(g32) ? -1 : 1;
+      if (flick) for (const [dx, col] of [[flick, "rgba(5,217,232,.95)"], [-flick, "rgba(255,42,109,.95)"], [-flick + Math.sign(flick), "rgba(255,42,109,.6)"]]) {
         tx.clearRect(0, 0, S, S + top); tx.globalCompositeOperation = "source-over"; tx.drawImage(sc, 0, 0);
         tx.globalCompositeOperation = "source-in"; tx.fillStyle = col; tx.fillRect(0, 0, S, S + top);
         ctx.save(); ctx.globalAlpha = alpha; ctx.drawImage(tc, x0 + dx * px * size, y0, dw, dh); ctx.restore();
       }
     }
-    ctx.save(); ctx.globalAlpha = alpha; ctx.drawImage(sc, x0, y0, dw, dh); ctx.restore();
-    // glitched: a slice of the critter jumps sideways now and then
-    if (mods.includes("glitch") && [9, 10, 22, 23].includes(f)) {
-      const sy = (f < 20 ? .25 : .6) * (S + top), sh = .16 * (S + top), dx = (f < 20 ? -3 : 4) * px * size;
-      ctx.drawImage(sc, 0, sy, S, sh, x0 + dx, y0 + sy * size, dw, sh * size);
+    // critter + particles on their own layer, then the glow is applied to that whole layer, like CSS does:
+    // elements: drop-shadow(1px) then drop-shadow(2.5px) (the second also glows around the first) · ghost: drop-shadow(2px)
+    lx.globalAlpha = 1; lx.globalCompositeOperation = "source-over"; lx.filter = "none"; lx.shadowColor = "transparent";
+    lx.clearRect(0, 0, W, H);
+    lx.drawImage(sc, x0, y0, dw, dh);
+    if (mods.includes("glitch") && [9, 10, 22, 23].includes(g32)) {                   // a slice jumps sideways
+      const sy = (g32 < 20 ? .25 : .6) * (S + top), sh = .16 * (S + top), dx = (g32 < 20 ? -3 : 4) * px * size;
+      lx.drawImage(sc, 0, sy, S, sh, x0 + dx, y0 + sy * size, dw, sh * size);
     }
-    // element particles rising, shiny / holo twinkles, glitch pixels flying off
-    if (META.element_glow[variant]) for (let i = 0; i < 9; i++) {
-      const ph = (t * 2 + i / 9) % 1, xx = W * .2 + W * .6 * ((i * 29 + s.length * 11) % 84 + 4) / 92, yy = ground - ph * S * .95;
-      ctx.globalAlpha = Math.sin(ph * Math.PI) * .9; ctx.fillStyle = META.element_glow[variant] || glowCol; ctx.fillRect(xx, yy, 1.5 * px, 1.5 * px);
+    anims.forEach(a => { a.currentTime = T; });                                       // particles: the site's own animation now
+    const bx = x0, by = y0 + top * size;
+    for (const el of parts) drawCssBox(lx, el, bx, by, size);
+    if (c.shiny) drawCssEmoji(lx, pspr, bx, by, size, px);
+    let layer = lc;
+    const stages = [...(glowCol ? [[glowCol, 1], [glowCol, 2.5]] : []), ...(mods.includes("ghost") ? [["rgba(190,220,255,.8)", 2]] : [])];
+    for (const [col, b] of stages) {
+      const [dc, dx2] = layer === lc ? [lc2, lx2] : [lc, lx];
+      dx2.globalAlpha = 1; dx2.filter = "none"; dx2.globalCompositeOperation = "source-over";
+      dx2.clearRect(0, 0, W, H); dx2.shadowColor = col; dx2.shadowBlur = 2 * b * px * size; dx2.drawImage(layer, 0, 0); dx2.shadowColor = "transparent";   // CSS drop-shadow blur = standard deviation; canvas shadowBlur = 2 × that
+      layer = dc;
     }
-    ctx.globalAlpha = 1;
-    if (c.shiny) [[.12, .18], [.78, .26], [.2, .72], [.7, .64]].forEach(([u, v], i) => {
-      const ph = (t * 2 + i / 4) % 1; if (ph < .3) star(x0 + dw * u, y0 + top * size + S * size * v, 4 * px * size * Math.sin(ph / .3 * Math.PI), "#ffe27a", 1); });
-    if (mods.includes("holo")) [[.14, .2], [.7, .3], [.4, .62], [.82, .7], [.26, .48]].forEach(([u, v], i) => {
-      const ph = (t * 1.5 + i / 5) % 1; if (ph < .2) star(x0 + dw * u, y0 + top * size + S * size * v, 2.5 * px * size * Math.sin(ph / .2 * Math.PI), "#ffffff", 1); });
-    if (mods.includes("glitch")) for (let i = 0; i < 6; i++) {
-      const ph = (t * 3.5 + i / 6) % 1, dir = i % 2 ? -1 : 1, bx = x0 + dw * (i % 2 ? .28 : .66), by = y0 + top * size + S * size * [.18, .34, .52, .66, .41, .78][i];
-      ctx.globalAlpha = ph < .1 ? 1 : 1 - ph; ctx.fillStyle = ["#ff2a6d", "#05d9e8", "#ffffff", "#ff2a6d", "#05d9e8", "#d1f7ff"][i];
-      ctx.fillRect(Math.round(bx + dir * ph * 12 * px * size), by, px * size, px * size);
-    }
-    ctx.globalAlpha = 1;
+    ctx.save(); ctx.globalAlpha = alpha; ctx.drawImage(layer, 0, 0); ctx.restore();
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; ctx.filter = "none";
     frames.push(ctx.getImageData(0, 0, W, H).data);
   }
+  probe.remove();
   if (apng) saveGif(await apngEncode(frames, W, H, delay), c, "png");
-  else saveGif(gifEncode(frames, W, H, delay, BG), c);
+  else saveGif(gifEncode(frames, W, H, Math.round(delay), BG), c);
 }
 // animated PNG: full colours and soft see-through edges (glow!), plays in browsers and Discord
+// draw one absolutely placed CSS particle the way the browser shows it right now
+function cssLen(v, ref) { v = String(v || "0").trim().split(/\s+/)[0]; return v.endsWith("%") ? parseFloat(v) / 100 * ref : parseFloat(v) || 0; }
+function drawCssBox(ctx, el, bx, by, size) {
+  const cs = getComputedStyle(el);
+  if (cs.display === "none" || +cs.opacity <= 0.003) return;
+  const w = el.offsetWidth, h = el.offsetHeight; if (!w || !h) return;
+  const m = (cs.transform.match(/matrix\(([^)]+)\)/) || [, "1,0,0,1,0,0"])[1].split(",").map(Number);
+  const [ox, oy] = cs.transformOrigin.split(" ").map(parseFloat);
+  ctx.save();
+  ctx.translate(bx, by); ctx.scale(size, size);
+  ctx.translate(el.offsetLeft + ox, el.offsetTop + oy); ctx.transform(m[0], m[1], m[2], m[3], m[4], m[5]); ctx.translate(-ox, -oy);
+  ctx.globalAlpha = +cs.opacity;
+  ctx.globalCompositeOperation = cs.mixBlendMode === "screen" ? "screen" : "source-over";
+  ctx.filter = cs.filter && cs.filter !== "none" ? cs.filter : "none";
+  ctx.beginPath();
+  const poly = cs.clipPath.match(/polygon\(([^)]+)\)/);
+  if (poly) poly[1].split(",").forEach((pt, i) => { const [a, b] = pt.trim().split(/\s+/); const X = cssLen(a, w), Y = cssLen(b, h); i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); });
+  else {
+    const rad = k => { const v = cs[k].split(" "); return { x: cssLen(v[0], w), y: cssLen(v[1] || v[0], h) }; };
+    ctx.roundRect(0, 0, w, h, [rad("borderTopLeftRadius"), rad("borderTopRightRadius"), rad("borderBottomRightRadius"), rad("borderBottomLeftRadius")]);
+  }
+  ctx.closePath();
+  const sh = cs.boxShadow !== "none" ? cs.boxShadow.match(/(rgba?\([^)]+\))\s+(-?[\d.]+)px\s+(-?[\d.]+)px\s+([\d.]+)px/) : null;
+  if (sh) { ctx.shadowColor = sh[1]; ctx.shadowOffsetX = +sh[2]; ctx.shadowOffsetY = +sh[3]; ctx.shadowBlur = +sh[4] * size; }
+  let fill = null;
+  if (cs.backgroundImage.includes("radial-gradient")) {
+    const pc = cs.getPropertyValue("--pc").trim() || "#fff", R = Math.hypot(w / 2, h / 2), g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, R);
+    g.addColorStop(0, pc); g.addColorStop(.25, pc); g.addColorStop(.72, "rgba(0,0,0,0)"); fill = g;
+  } else if (!/rgba\(0, 0, 0, 0\)|transparent/.test(cs.backgroundColor)) fill = cs.backgroundColor;
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  const bw = parseFloat(cs.borderTopWidth) || 0;
+  if (bw > 0 && cs.borderTopStyle !== "none") {
+    ctx.beginPath(); ctx.roundRect(bw / 2, bw / 2, w - bw, h - bw, Math.min(w, h) / 2 * (cs.borderTopLeftRadius.includes("50%") ? 1 : 0));
+    ctx.lineWidth = bw; ctx.strokeStyle = cs.borderTopColor; ctx.stroke();
+  }
+  ctx.restore();
+}
+// the ✨ next to a shiny (a CSS ::after with its own twinkle animation)
+function drawCssEmoji(ctx, spr, bx, by, size, px) {
+  const cs = getComputedStyle(spr, "::after");
+  if (!cs.content || cs.content === "none") return;
+  const fsz = parseFloat(cs.fontSize), m = (cs.transform.match(/matrix\(([^)]+)\)/) || [, "1,0,0,1,0,0"])[1].split(",").map(Number);
+  ctx.save();
+  ctx.translate(bx, by); ctx.scale(size, size);
+  ctx.translate(spr.offsetWidth + 6 - fsz * .6, -6 + fsz * .55); ctx.transform(m[0], m[1], m[2], m[3], m[4], m[5]);
+  ctx.globalAlpha = +cs.opacity; ctx.font = `${fsz}px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif`;
+  ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("✨", 0, 0);
+  ctx.restore();
+}
 async function apngEncode(frames, w, h, delayCs) {
   const CRC = new Uint32Array(256);
   for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; CRC[n] = c >>> 0; }
@@ -809,7 +877,7 @@ async function apngEncode(frames, w, h, delayCs) {
       const o = y * (w * 4 + 1), src = y * w * 4; raw[o] = 1;
       for (let x = 0; x < w * 4; x++) raw[o + 1 + x] = (d[src + x] - (x >= 4 ? d[src + x - 4] : 0)) & 255;
     }
-    chunk("fcTL", new Uint8Array([...u32(seq++), ...u32(w), ...u32(h), ...u32(0), ...u32(0), ...u16(delayCs), ...u16(100), 1, 0]));
+    chunk("fcTL", new Uint8Array([...u32(seq++), ...u32(w), ...u32(h), ...u32(0), ...u32(0), ...u16(Math.round(delayCs * 10)), ...u16(1000), 1, 0]));
     const z = await zlib(raw);
     if (f === 0) chunk("IDAT", z);
     else { const fd = new Uint8Array(4 + z.length); fd.set(u32(seq++)); fd.set(z, 4); chunk("fdAT", fd); }
