@@ -478,3 +478,103 @@ button.tile.open { border-color: var(--accent); }
 .rm-click { cursor: pointer; }
 .rm-click:hover, .rm-click.open { border-color: var(--accent); }
 .rare > .card { margin: 4px 0 8px; }
+
+/* 👾 glitched: red/blue edges (chromatic aberration), now and then the sprite jumps and slices of it slide sideways,
+   and single pixels break off and drift away */
+.spr.glitch { --ab: drop-shadow(calc(1px * var(--s)) 0 0 rgba(5, 217, 232, .8)) drop-shadow(calc(-1px * var(--s)) 0 0 rgba(255, 42, 109, .8));
+  filter: var(--ab); animation: walk 1.76s steps(8) infinite, gl-jit 2.7s steps(1) infinite; }
+.spr.glow.glitch { filter: var(--ab) drop-shadow(0 0 calc(1px * var(--s)) var(--g)) drop-shadow(0 0 calc(2.5px * var(--s)) var(--g)); }
+/* the red/cyan split flickers: thin most of the time, sometimes wider, swapped, or gone for a blink */
+.spr.glitch.flick { animation: walk 1.76s steps(8) infinite, gl-jit 2.7s steps(1) infinite, gl-ab 1.3s steps(1) infinite; }
+.spr.glow.glitch.flick { animation: walk 1.76s steps(8) infinite, gl-jit 2.7s steps(1) infinite, gl-abg 1.3s steps(1) infinite; }
+@keyframes gl-ab {
+  0%, 100% { filter: drop-shadow(calc(1px * var(--s)) calc(0px * var(--s)) 0 rgba(5, 217, 232, 0.8)) drop-shadow(calc(-1px * var(--s)) calc(0px * var(--s)) 0 rgba(255, 42, 109, 0.8)); }
+  18% { filter: none; }
+  24% { filter: drop-shadow(calc(2px * var(--s)) calc(0px * var(--s)) 0 rgba(5, 217, 232, 0.85)) drop-shadow(calc(-2px * var(--s)) calc(0px * var(--s)) 0 rgba(255, 42, 109, 0.85)); }
+  30% { filter: drop-shadow(calc(1px * var(--s)) calc(0px * var(--s)) 0 rgba(5, 217, 232, 0.8)) drop-shadow(calc(-1px * var(--s)) calc(0px * var(--s)) 0 rgba(255, 42, 109, 0.8)); }
+  55% { filter: drop-shadow(calc(-1px * var(--s)) calc(0px * var(--s)) 0 rgba(5, 217, 232, 0.8)) drop-shadow(calc(1px * var(--s)) calc(0px * var(--s)) 0 rgba(255, 42, 109, 0.8)); }
+  60% { filter: drop-shadow(calc(1px * var(--s)) calc(0px * var(--s)) 0 rgba(5, 217, 232, 0.8)) drop-shadow(calc(-1px * var(--s)) calc(0px * var(--s)) 0 rgba(255, 42, 109, 0.8)); }
+  82% { filter: drop-shadow(calc(1px * var(--s)) calc(-1px * var(--s)) 0 rgba(5, 217, 232, 0.6)) drop-shadow(calc(-1px * var(--s)) calc(1px * var(--s)) 0 rgba(255, 42, 109, 0.6)); }
+  88% { filter: drop-shadow(calc(1px * var(--s)) calc(0px * var(--s)) 0 rgba(5, 217, 232, 0.8)) drop-shadow(calc(-1px * var(--s)) calc(0px * var(--s)) 0 rgba(255, 42, 109, 0.8)); } }
+@keyframes gl-abg {
+  0%, 100% { filter: drop-shadow(calc(1px * var(--s)) calc(0px * var(--s)) 0 rgba(5, 217, 232, 0.8)) drop-shadow(calc(-1px * var(--s)) calc(0px * var(--s)) 0 rgba(255, 42, 109, 0.8)) drop-shadow(0 0 calc(2px * var(--s)) var(--g)); }
+  18% { filter: drop-shadow(0 0 calc(2px * var(--s)) var(--g)); }
+  24% { filter: drop-shadow(calc(2px * var(--s)) calc(0px * var(--s)) 0 rgba(5, 217, 232, 0.85)) drop-shadow(calc(-2px * var(--s)) calc(0px * var(--s)) 0 rgba(255, 42, 109, 0.85)) drop-shadow(0 0 calc(2px * var(--s)) var(--g)); }
+  30% { filter: drop-shadow(calc(1px * var(--s)) calc(0px * var(--s)) 0 rgba(5, 217, 232, 0.8)) drop-shadow(calc(-1px * var(--s)) calc(0px * var(--s)) 0 rgba(255, 42, 109, 0.8)) drop-shadow(0 0 calc(2px * var(--s)) var(--g)); }
+  55% { filter: drop-shadow(calc(-1px * var(--s)) calc(0px * var(--s)) 0 rgba(5, 217, 232, 0.8)) drop-shadow(calc(1px * var(--s)) calc(0px * var(--s)) 0 rgba(255, 42, 109, 0.8)) drop-shadow(0 0 calc(2px * var(--s)) var(--g)); }
+  60% { filter: drop-shadow(calc(1px * var(--s)) calc(0px * var(--s)) 0 rgba(5, 217, 232, 0.8)) drop-shadow(calc(-1px * var(--s)) calc(0px * var(--s)) 0 rgba(255, 42, 109, 0.8)) drop-shadow(0 0 calc(2px * var(--s)) var(--g)); }
+  82% { filter: drop-shadow(calc(1px * var(--s)) calc(-1px * var(--s)) 0 rgba(5, 217, 232, 0.6)) drop-shadow(calc(-1px * var(--s)) calc(1px * var(--s)) 0 rgba(255, 42, 109, 0.6)) drop-shadow(0 0 calc(2px * var(--s)) var(--g)); }
+  88% { filter: drop-shadow(calc(1px * var(--s)) calc(0px * var(--s)) 0 rgba(5, 217, 232, 0.8)) drop-shadow(calc(-1px * var(--s)) calc(0px * var(--s)) 0 rgba(255, 42, 109, 0.8)) drop-shadow(0 0 calc(2px * var(--s)) var(--g)); } }
+
+.spr .gs { position: absolute; inset: 0; background: inherit; pointer-events: none;
+  opacity: 0; animation: walk 1.76s steps(8) infinite, gl-a 2.7s steps(1) infinite; }
+.spr .gs-b { animation-name: walk, gl-b; filter: sepia(1) saturate(6) hue-rotate(150deg) brightness(1.1); }
+.spr .gs-a { filter: sepia(1) saturate(6) hue-rotate(-40deg) brightness(1.1); }
+@keyframes gl-jit { 0%, 100% { transform: none; } 30% { transform: translateX(calc(1px * var(--s))); } 33% { transform: none; }
+  70% { transform: translate(calc(-1px * var(--s)), calc(-1px * var(--s))) skewX(-5deg); } 72% { transform: none; } }
+@keyframes gl-a { 0%, 100% { opacity: 0; } 30% { opacity: 1; transform: translateX(calc(-3px * var(--s))); clip-path: inset(22% 0 58% 0); }
+  33% { opacity: 0; } 70% { opacity: 1; transform: translateX(calc(4px * var(--s))); clip-path: inset(60% 0 24% 0); } 73% { opacity: 0; } }
+@keyframes gl-b { 0%, 100% { opacity: 0; } 30% { opacity: 1; transform: translateX(calc(3px * var(--s))); clip-path: inset(48% 0 36% 0); }
+  33% { opacity: 0; } 70% { opacity: 1; transform: translateX(calc(-3px * var(--s))); clip-path: inset(8% 0 76% 0); } 73% { opacity: 0; } }
+.spr .gp { position: absolute; pointer-events: none; left: 66%; top: var(--y); width: calc(1px * var(--s)); height: calc(1px * var(--s));
+  background: var(--c); opacity: 0; animation: gl-px 1.9s steps(6) infinite; animation-delay: calc(var(--i) * -0.33s); }
+.spr .gp:nth-child(even) { left: 28%; animation-name: gl-px-l; }
+@keyframes gl-px { 0% { opacity: 0; transform: none; } 10% { opacity: 1; } 100% { opacity: 0; transform: translateX(calc(12px * var(--s))); } }
+@keyframes gl-px-l { 0% { opacity: 0; transform: none; } 10% { opacity: 1; } 100% { opacity: 0; transform: translateX(calc(-12px * var(--s))); } }
+
+/* special looks. holo sits on the sprite; retro / ghost / tiny / giant are wrapper layers (.mw) so they stack */
+.mw { display: inline-block; flex: none; position: relative; line-height: 0; }
+/* 🌈 holo: rainbow foil that sweeps across the critter (masked to its shape), with glints */
+.spr .hm { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: color; opacity: .85;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+  -webkit-mask-size: calc(256px * var(--s)) calc(32px * var(--s) * var(--rows)); mask-size: calc(256px * var(--s)) calc(32px * var(--s) * var(--rows));
+  -webkit-mask-position: 0 calc(-32px * var(--s) * var(--row)); mask-position: 0 calc(-32px * var(--s) * var(--row));
+  background: repeating-linear-gradient(115deg, #ff5e7e 0, #ffd05e calc(19.2px * var(--s)), #6eff9a calc(38.4px * var(--s)), #5ec8ff calc(57.6px * var(--s)),
+    #c27eff calc(76.8px * var(--s)), #ff5e7e calc(96px * var(--s))) 0 0 / calc(105.93px * var(--s)) calc(227.17px * var(--s));
+  animation: walkm 1.76s steps(8) infinite, holo-sweep 5s linear infinite; }
+.spr .hm + .hs, .spr .hm ~ .hs { mix-blend-mode: normal; }
+@keyframes walkm { from { -webkit-mask-position-x: 0; mask-position-x: 0; } to { -webkit-mask-position-x: calc(-256px * var(--s)); mask-position-x: calc(-256px * var(--s)); } }
+@keyframes holo-sweep { from { background-position: 0 0; } to { background-position: calc(105.93px * var(--s)) 0; } }   /* one way: one tile = one stripe period, so it loops seamlessly */
+@keyframes holo-hue { from { filter: hue-rotate(0); } to { filter: hue-rotate(360deg); } }
+.spr .hs { position: absolute; pointer-events: none; left: var(--x); top: var(--y); width: calc(3px * var(--s)); height: calc(3px * var(--s));
+  background: #fff; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  opacity: 0; animation: p-flash 2.4s linear infinite; animation-delay: calc(var(--i) * -0.48s); }
+/* 📼 retro: four Game Boy greens (SVG filter in index.html), outlines stay darkest */
+.mw.mod-retro { filter: url(#gb); }
+/* 👻 ghost: see-through, bluish, gently floating */
+.mw.mod-ghost { opacity: .55; filter: saturate(.4) brightness(1.25) drop-shadow(0 0 calc(2px * var(--s)) rgba(190, 220, 255, .8));
+  animation: ghost 3s ease-in-out infinite; }
+@keyframes ghost { 0%, 100% { transform: translateY(0); opacity: .55; } 50% { transform: translateY(calc(-3px * var(--s))); opacity: .35; } }
+/* 🔍 tiny / 🐘 giant: drawn smaller or bigger, standing on the same ground */
+.mw.mod-tiny { transform: scale(.55); transform-origin: 50% 100%; }
+.mw.mod-giant { transform: scale(1.45); transform-origin: 50% 100%; z-index: 1; }
+
+.stat.stat-f { cursor: pointer; transition: transform .12s, box-shadow .12s; }
+.stat.stat-f:hover, .stat.stat-f:focus-visible { transform: translateY(-2px); box-shadow: 0 0 0 2px var(--accent, #ffb84a); }
+
+/* luck pop-up from the profile boxes */
+.luck-pop { position: fixed; inset: 0; z-index: 60; background: rgba(10, 6, 24, .72); display: flex; align-items: center; justify-content: center; animation: fade .2s both; }
+.luck-in { position: relative; width: min(520px, 92vw); max-height: 86vh; overflow: auto; padding: 26px 28px 22px; border-radius: 20px;
+  background: #2a2346; border: 2px solid #4a3f78; box-shadow: 0 20px 60px rgba(0,0,0,.5); text-align: center; animation: pop .35s cubic-bezier(.2, 1.5, .4, 1) both; }
+.luck-x { position: absolute; right: 12px; top: 10px; background: none; border: 0; color: #bbb; font-size: 18px; cursor: pointer; }
+.luck-big { font-size: 54px; font-weight: 900; line-height: 1.1; }
+.luck-in h3 { margin: 4px 0 10px; }
+.luck-exp { opacity: .85; }
+.luck-v { margin: 10px 0; font-weight: 700; color: #ffd166; }
+.luck-in p { margin: 6px 0; opacity: .85; font-size: 14px; }
+.luck-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 14px 0; }
+.luck-c { background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); border-radius: 10px; padding: 4px; cursor: pointer; }
+.luck-c:hover { border-color: #ffb84a; }
+@keyframes pop { from { transform: scale(.85); opacity: 0; } }
+@keyframes fade { from { opacity: 0; } }
+
+/* 🔎 database */
+.db-f { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.db-f input, .db-f select { background: #1f1a35; color: inherit; border: 1px solid #4a3f78; border-radius: 10px; padding: 7px 10px; font: inherit; }
+.db-f input { flex: 1 1 220px; }
+.db-n { margin: 8px 2px 10px; opacity: .9; }
+.db .more { grid-column: 1 / -1; justify-self: center; margin-top: 8px; }
+
+.zoom-dl { margin: 10px 0 6px; padding: 7px 16px; border-radius: 999px; border: 2px solid #ffb84a; background: #2a2346; color: #ffd9a0; font: 600 15px "Segoe UI", sans-serif; cursor: pointer; }
+.zoom-dl:hover { background: #3a2f60; }
+.zoom-dl:disabled { opacity: .5; cursor: wait; }

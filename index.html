@@ -9,7 +9,7 @@
 <body>
 <header class="top">
   <a class="logo" href="#" data-home>🐾 <b>Critters</b><span>Critterdex</span></a>
-  <nav class="nav"><a data-nav href="#">🏆 Leaderboards</a><a data-nav href="#habitats">🗺️ Habitats</a><a data-nav href="#perks">🎁 Perks</a><a data-nav href="#duels">⚔️ Duels</a><a data-nav href="#stats">📊 Statistics</a><a data-nav href="#rare">🍀 Rare moments</a><a data-nav href="#howto">❓ How to play</a></nav>
+  <nav class="nav"><a data-nav href="#">🏆 Leaderboards</a><a data-nav href="#habitats">🗺️ Habitats</a><a data-nav href="#perks">🎁 Perks</a><a data-nav href="#duels">⚔️ Duels</a><a data-nav href="#stats">📊 Statistics</a><a data-nav href="#db">🔎 Database</a><a data-nav href="#rare">🍀 Rare moments</a><a data-nav href="#howto">❓ How to play</a></nav>
   <div class="habitat" id="habitat"></div>
   <div class="search">
     <input id="q" list="players" placeholder="Find a player…" autocomplete="off">
@@ -25,5 +25,10 @@
   <span id="updated"></span>
 </footer>
 <script src="app.js"></script>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="gb" color-interpolation-filters="sRGB">
+  <feColorMatrix type="matrix" values=".3 .59 .11 0 0  .3 .59 .11 0 0  .3 .59 .11 0 0  0 0 0 1 0"/>
+  <feComponentTransfer><feFuncR type="linear" slope="1.35" intercept="-.08"/><feFuncG type="linear" slope="1.35" intercept="-.08"/><feFuncB type="linear" slope="1.35" intercept="-.08"/></feComponentTransfer>
+  <feComponentTransfer><feFuncR type="discrete" tableValues=".031 .122 .204 .373 .533 .878"/><feFuncG type="discrete" tableValues=".094 .247 .408 .604 .753 .973"/>
+  <feFuncB type="discrete" tableValues=".125 .188 .337 .384 .439 .816"/></feComponentTransfer></filter></svg>
 </body>
 </html>

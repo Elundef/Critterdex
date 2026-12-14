@@ -67,6 +67,125 @@
   .shake { animation: shake .5s .15s both; }
   @keyframes shake { 20%, 60% { transform: translate(-10px, 4px); } 40%, 80% { transform: translate(10px, -4px); } }
 
+  /* ---------- Christmas hat + special looks (same as the website) ---------- */
+  .spr { position: relative; }
+  .spr .hat { position: absolute; left: 0; bottom: 0; width: calc(32px * var(--s)); height: calc(1px * var(--hh) * var(--s));
+  pointer-events: none; image-rendering: pixelated; background-repeat: no-repeat;
+  background-size: calc(256px * var(--s)) calc(1px * var(--hh) * var(--s) * 4);
+  background-position-y: calc(-1px * var(--hh) * var(--s) * var(--hr)); animation: walk 1.76s steps(8) infinite; }
+.spr.glow .hat { filter: none; }
+  @keyframes p-flash { 0%, 100% { opacity: 0; transform: scale(.4); } 8% { opacity: 1; transform: scale(1.4); } 20% { opacity: 0; } }
+  /* 👾 glitched: red/blue edges (chromatic aberration), now and then the sprite jumps and slices of it slide sideways,
+     and single pixels break off and drift away */
+  .spr.glitch { --ab: drop-shadow(calc(1px * var(--s)) 0 0 rgba(5, 217, 232, .8)) drop-shadow(calc(-1px * var(--s)) 0 0 rgba(255, 42, 109, .8));
+    filter: var(--ab); animation: walk 1.76s steps(8) infinite, gl-jit 2.7s steps(1) infinite; }
+  .spr.glow.glitch { filter: var(--ab) drop-shadow(0 0 calc(1px * var(--s)) var(--g)) drop-shadow(0 0 calc(2.5px * var(--s)) var(--g)); }
+  /* the red/cyan split flickers: thin most of the time, sometimes wider, swapped, or gone for a blink */
+  .spr.glitch.flick { animation: walk 1.76s steps(8) infinite, gl-jit 2.7s steps(1) infinite, gl-ab 1.3s steps(1) infinite; }
+  .spr.glow.glitch.flick { animation: walk 1.76s steps(8) infinite, gl-jit 2.7s steps(1) infinite, gl-abg 1.3s steps(1) infinite; }
+  @keyframes gl-ab {
+    0%, 100% { filter: drop-shadow(calc(1px * var(--s)) calc(0px * var(--s)) 0 rgba(5, 217, 232, 0.8)) drop-shadow(calc(-1px * var(--s)) calc(0px * var(--s)) 0 rgba(255, 42, 109, 0.8)); }
+    18% { filter: none; }
+    24% { filter: drop-shadow(calc(2px * var(--s)) calc(0px * var(--s)) 0 rgba(5, 217, 232, 0.85)) drop-shadow(calc(-2px * var(--s)) calc(0px * var(--s)) 0 rgba(255, 42, 109, 0.85)); }
+    30% { filter: drop-shadow(calc(1px * var(--s)) calc(0px * var(--s)) 0 rgba(5, 217, 232, 0.8)) drop-shadow(calc(-1px * var(--s)) calc(0px * var(--s)) 0 rgba(255, 42, 109, 0.8)); }
+    55% { filter: drop-shadow(calc(-1px * var(--s)) calc(0px * var(--s)) 0 rgba(5, 217, 232, 0.8)) drop-shadow(calc(1px * var(--s)) calc(0px * var(--s)) 0 rgba(255, 42, 109, 0.8)); }
+    60% { filter: drop-shadow(calc(1px * var(--s)) calc(0px * var(--s)) 0 rgba(5, 217, 232, 0.8)) drop-shadow(calc(-1px * var(--s)) calc(0px * var(--s)) 0 rgba(255, 42, 109, 0.8)); }
+    82% { filter: drop-shadow(calc(1px * var(--s)) calc(-1px * var(--s)) 0 rgba(5, 217, 232, 0.6)) drop-shadow(calc(-1px * var(--s)) calc(1px * var(--s)) 0 rgba(255, 42, 109, 0.6)); }
+    88% { filter: drop-shadow(calc(1px * var(--s)) calc(0px * var(--s)) 0 rgba(5, 217, 232, 0.8)) drop-shadow(calc(-1px * var(--s)) calc(0px * var(--s)) 0 rgba(255, 42, 109, 0.8)); } }
+  @keyframes gl-abg {
+    0%, 100% { filter: drop-shadow(calc(1px * var(--s)) calc(0px * var(--s)) 0 rgba(5, 217, 232, 0.8)) drop-shadow(calc(-1px * var(--s)) calc(0px * var(--s)) 0 rgba(255, 42, 109, 0.8)) drop-shadow(0 0 calc(2px * var(--s)) var(--g)); }
+    18% { filter: drop-shadow(0 0 calc(2px * var(--s)) var(--g)); }
+    24% { filter: drop-shadow(calc(2px * var(--s)) calc(0px * var(--s)) 0 rgba(5, 217, 232, 0.85)) drop-shadow(calc(-2px * var(--s)) calc(0px * var(--s)) 0 rgba(255, 42, 109, 0.85)) drop-shadow(0 0 calc(2px * var(--s)) var(--g)); }
+    30% { filter: drop-shadow(calc(1px * var(--s)) calc(0px * var(--s)) 0 rgba(5, 217, 232, 0.8)) drop-shadow(calc(-1px * var(--s)) calc(0px * var(--s)) 0 rgba(255, 42, 109, 0.8)) drop-shadow(0 0 calc(2px * var(--s)) var(--g)); }
+    55% { filter: drop-shadow(calc(-1px * var(--s)) calc(0px * var(--s)) 0 rgba(5, 217, 232, 0.8)) drop-shadow(calc(1px * var(--s)) calc(0px * var(--s)) 0 rgba(255, 42, 109, 0.8)) drop-shadow(0 0 calc(2px * var(--s)) var(--g)); }
+    60% { filter: drop-shadow(calc(1px * var(--s)) calc(0px * var(--s)) 0 rgba(5, 217, 232, 0.8)) drop-shadow(calc(-1px * var(--s)) calc(0px * var(--s)) 0 rgba(255, 42, 109, 0.8)) drop-shadow(0 0 calc(2px * var(--s)) var(--g)); }
+    82% { filter: drop-shadow(calc(1px * var(--s)) calc(-1px * var(--s)) 0 rgba(5, 217, 232, 0.6)) drop-shadow(calc(-1px * var(--s)) calc(1px * var(--s)) 0 rgba(255, 42, 109, 0.6)) drop-shadow(0 0 calc(2px * var(--s)) var(--g)); }
+    88% { filter: drop-shadow(calc(1px * var(--s)) calc(0px * var(--s)) 0 rgba(5, 217, 232, 0.8)) drop-shadow(calc(-1px * var(--s)) calc(0px * var(--s)) 0 rgba(255, 42, 109, 0.8)) drop-shadow(0 0 calc(2px * var(--s)) var(--g)); } }
+  
+  .spr .gs { position: absolute; inset: 0; background: inherit; pointer-events: none;
+    opacity: 0; animation: walk 1.76s steps(8) infinite, gl-a 2.7s steps(1) infinite; }
+  .spr .gs-b { animation-name: walk, gl-b; filter: sepia(1) saturate(6) hue-rotate(150deg) brightness(1.1); }
+  .spr .gs-a { filter: sepia(1) saturate(6) hue-rotate(-40deg) brightness(1.1); }
+  @keyframes gl-jit { 0%, 100% { transform: none; } 30% { transform: translateX(calc(1px * var(--s))); } 33% { transform: none; }
+    70% { transform: translate(calc(-1px * var(--s)), calc(-1px * var(--s))) skewX(-5deg); } 72% { transform: none; } }
+  @keyframes gl-a { 0%, 100% { opacity: 0; } 30% { opacity: 1; transform: translateX(calc(-3px * var(--s))); clip-path: inset(22% 0 58% 0); }
+    33% { opacity: 0; } 70% { opacity: 1; transform: translateX(calc(4px * var(--s))); clip-path: inset(60% 0 24% 0); } 73% { opacity: 0; } }
+  @keyframes gl-b { 0%, 100% { opacity: 0; } 30% { opacity: 1; transform: translateX(calc(3px * var(--s))); clip-path: inset(48% 0 36% 0); }
+    33% { opacity: 0; } 70% { opacity: 1; transform: translateX(calc(-3px * var(--s))); clip-path: inset(8% 0 76% 0); } 73% { opacity: 0; } }
+  .spr .gp { position: absolute; pointer-events: none; left: 66%; top: var(--y); width: calc(1px * var(--s)); height: calc(1px * var(--s));
+    background: var(--c); opacity: 0; animation: gl-px 1.9s steps(6) infinite; animation-delay: calc(var(--i) * -0.33s); }
+  .spr .gp:nth-child(even) { left: 28%; animation-name: gl-px-l; }
+  @keyframes gl-px { 0% { opacity: 0; transform: none; } 10% { opacity: 1; } 100% { opacity: 0; transform: translateX(calc(12px * var(--s))); } }
+  @keyframes gl-px-l { 0% { opacity: 0; transform: none; } 10% { opacity: 1; } 100% { opacity: 0; transform: translateX(calc(-12px * var(--s))); } }
+  
+  /* special looks. holo sits on the sprite; retro / ghost / tiny / giant are wrapper layers (.mw) so they stack */
+  .mw { display: inline-block; flex: none; position: relative; line-height: 0; }
+  /* 🌈 holo: rainbow foil that sweeps across the critter (masked to its shape), with glints */
+  .spr .hm { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: color; opacity: .85;
+    -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+    -webkit-mask-size: calc(256px * var(--s)) calc(32px * var(--s) * var(--rows)); mask-size: calc(256px * var(--s)) calc(32px * var(--s) * var(--rows));
+    -webkit-mask-position: 0 calc(-32px * var(--s) * var(--row)); mask-position: 0 calc(-32px * var(--s) * var(--row));
+    background: repeating-linear-gradient(115deg, #ff5e7e 0, #ffd05e calc(19.2px * var(--s)), #6eff9a calc(38.4px * var(--s)), #5ec8ff calc(57.6px * var(--s)),
+    #c27eff calc(76.8px * var(--s)), #ff5e7e calc(96px * var(--s))) 0 0 / calc(105.93px * var(--s)) calc(227.17px * var(--s));
+    animation: walkm 1.76s steps(8) infinite, holo-sweep 5s linear infinite; }
+  .spr .hm + .hs, .spr .hm ~ .hs { mix-blend-mode: normal; }
+  @keyframes walkm { from { -webkit-mask-position-x: 0; mask-position-x: 0; } to { -webkit-mask-position-x: calc(-256px * var(--s)); mask-position-x: calc(-256px * var(--s)); } }
+  @keyframes holo-sweep { from { background-position: 0 0; } to { background-position: calc(105.93px * var(--s)) 0; } }
+  @keyframes holo-hue { from { filter: hue-rotate(0); } to { filter: hue-rotate(360deg); } }
+  .spr .hs { position: absolute; pointer-events: none; left: var(--x); top: var(--y); width: calc(3px * var(--s)); height: calc(3px * var(--s));
+    background: #fff; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+    opacity: 0; animation: p-flash 2.4s linear infinite; animation-delay: calc(var(--i) * -0.48s); }
+  /* 📼 retro: four Game Boy greens (SVG filter in index.html), outlines stay darkest */
+  .mw.mod-retro { filter: url(#gb); }
+  /* 👻 ghost: see-through, bluish, gently floating */
+  .mw.mod-ghost { opacity: .55; filter: saturate(.4) brightness(1.25) drop-shadow(0 0 calc(2px * var(--s)) rgba(190, 220, 255, .8));
+    animation: ghost 3s ease-in-out infinite; }
+  @keyframes ghost { 0%, 100% { transform: translateY(0); opacity: .55; } 50% { transform: translateY(calc(-3px * var(--s))); opacity: .35; } }
+  /* 🔍 tiny / 🐘 giant: drawn smaller or bigger, standing on the same ground */
+  .mw.mod-tiny { transform: scale(.55); transform-origin: 50% 100%; }
+  .mw.mod-giant { transform: scale(1.45); transform-origin: 50% 100%; z-index: 1; }
+  
+  .toast .tag { font-size: 18px; font-weight: 800; color: #ffe27a; }
+
+  /* ---------- 🌈 holo / 📼 retro / 👻 ghost: their own centre show ---------- */
+  .stage.holo .title { background: linear-gradient(90deg, #ff5e7e, #ffd05e, #6eff9a, #5ec8ff, #c27eff, #ff5e7e); background-size: 300% 100%;
+    -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 4px 0 #1a1430);
+    animation: drop .6s cubic-bezier(.2, 1.5, .4, 1) .45s both, rainbow 2s linear infinite; }
+  .stage.retro .dim { background: rgba(15, 56, 15, .78); }
+  .stage.retro .lcd { position: absolute; inset: 0; pointer-events: none; opacity: .35;
+    background: repeating-linear-gradient(0deg, rgba(0,0,0,.5) 0 2px, transparent 2px 6px), repeating-linear-gradient(90deg, rgba(0,0,0,.3) 0 2px, transparent 2px 6px); }
+  .stage.retro .title { font-family: "Courier New", monospace; color: #e0f8d0; letter-spacing: 10px; animation: drop .6s steps(4) .45s both, blink 1s steps(1) 1.2s infinite; }
+  @keyframes blink { 50% { opacity: .2; } }
+  .stage.ghost .dim { background: radial-gradient(circle, rgba(120, 150, 200, .15) 0, rgba(5, 8, 20, .9) 70%); animation: fade 1.4s both; }
+  .stage.ghost .hero { animation: ghostin 2s ease-out both, float 3s ease-in-out 2s infinite; }
+  @keyframes ghostin { from { opacity: 0; filter: blur(12px); transform: scale(1.3); } }
+  .stage.ghost .title { color: #d8e8ff; text-shadow: 0 0 18px #9fc4ff, 0 0 40px #6f8fff; animation: ghostin 1.6s ease-out .6s both, ghostfl 2.2s ease-in-out 2.2s infinite; }
+  @keyframes ghostfl { 50% { opacity: .45; } }
+
+  /* ---------- 👾 GLITCHED: the whole stream breaks for a few seconds ---------- */
+  .gx { position: absolute; inset: 0; overflow: hidden; animation: gxshake .18s steps(2) infinite, sout .4s ease-in var(--out) both; }
+  .gx .noise { position: absolute; inset: -50%; opacity: .22; mix-blend-mode: screen;
+    background: repeating-radial-gradient(circle at 17% 32%, #fff 0 1px, transparent 1px 3px), repeating-radial-gradient(circle at 71% 64%, #aaa 0 1px, transparent 1px 4px);
+    animation: noise .12s steps(3) infinite; }
+  @keyframes noise { 33% { transform: translate(-7%, 4%); } 66% { transform: translate(5%, -6%); } }
+  .gx .scan { position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(0,0,0,.45) 0 2px, transparent 2px 5px); }
+  .gx .bar { position: absolute; left: 0; right: 0; height: var(--h); top: var(--y); background: var(--c); mix-blend-mode: difference;
+    opacity: 0; animation: bar var(--d) steps(1) var(--del) infinite; }
+  @keyframes bar { 0% { opacity: .9; transform: translateX(-8%); } 30% { opacity: 0; } 60% { opacity: .7; transform: translateX(12%); } 75% { opacity: 0; } }
+  .gx .blk { position: absolute; width: var(--w); height: var(--h); left: var(--x); top: var(--y); background: var(--c); opacity: 0;
+    animation: bar var(--d) steps(1) var(--del) infinite; }
+  .gx .rgb { position: absolute; inset: 0; animation: rgb .9s steps(1) infinite; }
+  @keyframes rgb { 0%, 100% { box-shadow: inset 30px 0 0 rgba(255, 42, 109, .25), inset -30px 0 0 rgba(5, 217, 232, .25); }
+    40% { box-shadow: inset -60px 0 0 rgba(255, 42, 109, .3), inset 60px 0 0 rgba(5, 217, 232, .3); } 70% { box-shadow: none; } }
+  @keyframes gxshake { 0% { transform: translate(3px, -2px); } 50% { transform: translate(-4px, 2px) skewX(1deg); } }
+  .gx .center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .gx .gtitle { position: relative; font: 900 120px "Courier New", monospace; letter-spacing: 8px; color: #fff;
+    text-shadow: 6px 0 0 #ff2a6d, -6px 0 0 #05d9e8; animation: gt .5s steps(1) infinite; }
+  @keyframes gt { 0% { clip-path: inset(0 0 0 0); transform: none; } 20% { clip-path: inset(20% 0 55% 0); transform: translateX(-18px); }
+    25% { clip-path: inset(0 0 0 0); transform: none; } 60% { clip-path: inset(60% 0 10% 0); transform: translateX(22px); } 65% { clip-path: inset(0); transform: none; } }
+  .gx .gsub { font: 700 34px "Courier New", monospace; color: #d1f7ff; margin-top: 6px; }
+  .gx .err { position: absolute; left: 40px; top: 40px; font: 700 22px "Courier New", monospace; color: #05d9e8; white-space: pre; opacity: .85; }
+
   /* ---------- !show #12: a viewer shows off one critter ---------- */
   .show { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; animation: sout .5s ease-in var(--out) both; }
   .show .dim { background: radial-gradient(circle, rgba(20,12,40,.15) 0, rgba(10,6,24,.6) 75%); }
@@ -138,11 +257,43 @@ const TXT = {
 const t = (lang, k, ...a) => (TXT[lang] || TXT.en)[k].replace(/\{(\d)\}/g, (_, i) => a[i]);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
+const HATS = ["red", "blue", "pink", "cyan"];
+const LOOK = { tiny: "🔍", giant: "🐘", retro: "📼", holo: "🌈", ghost: "👻", glitch: "👾" };
+const modsOf = e => String(e.mods || "").split(",").filter(m => LOOK[m]);
 function sprite(e, scale) {
   const v = e.element || (e.shiny ? "shiny" : "normal");
   const g = GLOW[e.element] || (e.shiny ? "#ffe27a" : "");
-  return `<div class="spr${g ? " glow" : ""}" style="--s:${scale};--row:${Math.max(0, ROWS.indexOf(v))};${g ? `--g:${g};` : ""}` +
-         `background-image:url('sprites/${encodeURIComponent(e.species)}.png')"></div>`;
+  const url = `sprites/${encodeURIComponent(e.species)}.png`, mods = modsOf(e);
+  let inner = "";
+  if (e.xmas) inner += `<i class="hat" style="--hr:${Math.max(0, HATS.indexOf(e.hat || "red"))};--hh:44;background-image:url('sprites/hats/${encodeURIComponent(e.species)}.png')"></i>`;
+  if (mods.includes("holo")) {
+    inner += `<i class="hm" style="-webkit-mask-image:url('${url}');mask-image:url('${url}')"></i>`;
+    for (let i = 0; i < 5; i++) inner += `<i class="hs" style="--i:${i};--x:${[14, 70, 40, 82, 26][i]}%;--y:${[20, 30, 62, 70, 48][i]}%"></i>`;
+  }
+  if (mods.includes("glitch")) {
+    inner += `<i class="gs gs-a"></i><i class="gs gs-b"></i>`;
+    for (let i = 0; i < 6; i++) inner += `<i class="gp" style="--i:${i};--y:${[18, 34, 52, 66, 41, 78][i]}%;--c:${["#ff2a6d", "#05d9e8", "#ffffff", "#ff2a6d", "#05d9e8", "#d1f7ff"][i]}"></i>`;
+  }
+  let out = `<div class="spr${g ? " glow" : ""}${mods.includes("glitch") ? " glitch flick" : ""}" style="--s:${scale};--row:${Math.max(0, ROWS.indexOf(v))};${g ? `--g:${g};` : ""}` +
+         `background-image:url('${url}')">${inner}</div>`;
+  for (const m of ["retro", "ghost", "tiny", "giant"]) if (mods.includes(m)) out = `<div class="mw mod-${m}" style="--s:${scale}">${out}</div>`;
+  return out;
+}
+function glitchScene(e, el, lang) {
+  const ms = 9000;
+  el.className = "gx";
+  el.style.cssText = `--out:${(ms - 400) / 1000}s`;
+  let bars = "";
+  for (let i = 0; i < 9; i++) bars += `<i class="bar" style="--y:${(i * 37) % 100}%;--h:${4 + (i * 13) % 22}px;--c:${["#ff2a6d", "#05d9e8", "#fff"][i % 3]};--d:${(0.5 + (i % 4) * .23).toFixed(2)}s;--del:${(i * .17).toFixed(2)}s"></i>`;
+  for (let i = 0; i < 14; i++) bars += `<i class="blk" style="--x:${(i * 53) % 95}%;--y:${(i * 31) % 92}%;--w:${30 + (i * 41) % 160}px;--h:${8 + (i * 17) % 40}px;--c:${["#ff2a6d", "#05d9e8", "#ffffff", "#000"][i % 4]};--d:${(0.4 + (i % 5) * .19).toFixed(2)}s;--del:${(i * .11).toFixed(2)}s"></i>`;
+  const hex = Array.from({ length: 6 }, (_, i) => "0x" + ((i * 2654435761 + e.user.length * 97) >>> 0).toString(16).slice(0, 8).toUpperCase()).join("  ");
+  el.innerHTML = `<div class="dim" style="opacity:.85"></div><div class="noise"></div>${bars}
+    <div class="err">${lang === "de" ? "FEHLER" : "FATAL ERROR"}: CRITTER_DATA CORRUPTED\n${hex}\n> ${lang === "de" ? "Signal verloren" : "signal lost"}...</div>
+    <div class="center"><div class="hero">${sprite(e, 9)}</div>
+      <div class="gtitle">GLITCHED</div>
+      <div class="gsub out">${esc(e.user)} · ${esc(e.name)}</div></div>
+    <div class="scan"></div><div class="rgb"></div>`;
+  return ms;
 }
 function sparkles(n, colors) {
   let h = "";
@@ -238,7 +389,9 @@ function next() {
   const e = queue.shift(), lang = e.lang || "en";
   const el = document.createElement("div");
   let ms;
-  if (e.critters === "gift") ms = showGift(e, el);
+  const mods = modsOf(e.critter || e);
+  if (["found", "shiny", "legendary"].includes(e.critters) && mods.includes("glitch")) ms = glitchScene(e, el, lang);
+  else if (e.critters === "gift") ms = showGift(e, el);
   else if (e.critters === "show") ms = showShow(e, el);
   else if (e.critters === "trade") ms = showTrade(e, el);
   else if (e.critters === "duel") ms = showDuel(e, el);
@@ -262,13 +415,22 @@ function next() {
       <div class="title out">✨ ${t(lang, "shiny")} ✨</div>
       <div class="sub out">${esc(e.user)} · ${esc(e.name)}</div>
       <div class="note out">${e.tries ? t(lang, "tries", e.tries) : ""}</div>`;
+  } else if (mods.some(m => ["holo", "retro", "ghost"].includes(m))) {
+    const m = ["ghost", "retro", "holo"].find(x => mods.includes(x));   // the rarest one picks the show
+    ms = 7000;
+    el.className = "stage " + m;
+    el.style.cssText = `--c1:${{ holo: "#ffd05e", retro: "#9bbc0f", ghost: "#bcd4ff" }[m]};--out:${(ms - 600) / 1000}s`;
+    el.innerHTML = `<div class="dim"></div>${m === "retro" ? '<div class="lcd"></div>' : m === "holo" ? '<div class="rays"></div>' + sparkles(26, ["#ff5e7e", "#ffd05e", "#6eff9a", "#5ec8ff", "#c27eff"]) : ""}
+      <div class="hero">${sprite(e, 7)}</div>
+      <div class="title out">${{ holo: "🌈 HOLO! 🌈", retro: "▶ RETRO ◀", ghost: lang === "de" ? "👻 GEIST 👻" : "👻 GHOST 👻" }[m]}</div>
+      <div class="sub out">${esc(e.user)} · ${esc(e.name)}</div>`;
   } else {
     ms = 4700;
     const g = GLOW[e.element];
     el.className = "toast" + (Q.get("corner") === "right" ? " right" : "");
     if (g) el.style.setProperty("--g", g);
     el.innerHTML = `${sprite(e, e.rarity === "legendary" ? 3 : 3)}
-      <div><div class="who out">${esc(t(lang, "found", e.user))}</div><div class="what out">${esc(e.name)}</div></div>`;
+      <div><div class="who out">${esc(t(lang, "found", e.user))}</div><div class="what out">${esc(e.name)}</div>${mods.includes("tiny") ? `<div class="tag out">🔍 ${lang === "de" ? "WINZIG!" : "TINY!"}</div>` : mods.includes("giant") ? `<div class="tag out">🐘 ${lang === "de" ? "RIESIG!" : "GIANT!"}</div>` : ""}</div>`;
   }
   document.body.appendChild(el);
   setTimeout(() => { el.remove(); busy = false; next(); }, ms);
@@ -292,7 +454,12 @@ if (Q.get("test")) {
   const demo = [
     { critters: "show", user: "majus_nuss", num: 12, stars: 2, count: 11, buddy: true, lang: "en",
       critter: { species: "cat", element: "flower", shiny: false, name: "🌸 Flower Cat", nick: "Mochi", rarity: "common" } },
-    { critters: "found", user: "majus_nuss", species: "cat", element: "", shiny: false, name: "Cat", lang: "en" },
+    { critters: "found", user: "majus_nuss", species: "cat", element: "", shiny: false, xmas: true, hat: "red", name: "🎅 Cat", lang: "en" },
+    { critters: "found", user: "pixelpaws", species: "hyena", element: "", shiny: false, mods: "giant", name: "🐘 Hyena", lang: "en" },
+    { critters: "found", user: "NightOwl42", species: "skunk", element: "", shiny: false, mods: "holo", name: "🌈 Skunk", lang: "en" },
+    { critters: "found", user: "Lucid", species: "frog", element: "", shiny: false, mods: "retro", name: "📼 Frog", lang: "en" },
+    { critters: "found", user: "MoonMoth", species: "bat", element: "", shiny: false, mods: "ghost", name: "👻 Bat", lang: "en" },
+    { critters: "found", user: "FerrariKing9", species: "fox", element: "fire", shiny: false, mods: "glitch", name: "👾 🔥 Fire Fox", lang: "en" },
     { critters: "found", user: "lonosgames", species: "fox", element: "fire", shiny: false, name: "🔥 Fire Fox", lang: "en" },
     { critters: "shiny", user: "m4rlonvb", species: "otter", element: "", shiny: true, name: "✨ Otter", tries: 4, lang: "en" },
     { critters: "legendary", user: "Elundef", species: "gremlin", element: "", shiny: false, name: "Graffiti Chameleon", lang: "en" },
@@ -302,5 +469,10 @@ if (Q.get("test")) {
   loop();
 }
 </script>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="gb" color-interpolation-filters="sRGB">
+  <feColorMatrix type="matrix" values=".3 .59 .11 0 0  .3 .59 .11 0 0  .3 .59 .11 0 0  0 0 0 1 0"/>
+  <feComponentTransfer><feFuncR type="linear" slope="1.35" intercept="-.08"/><feFuncG type="linear" slope="1.35" intercept="-.08"/><feFuncB type="linear" slope="1.35" intercept="-.08"/></feComponentTransfer>
+  <feComponentTransfer><feFuncR type="discrete" tableValues=".031 .122 .204 .373 .533 .878"/><feFuncG type="discrete" tableValues=".094 .247 .408 .604 .753 .973"/>
+  <feFuncB type="discrete" tableValues=".125 .188 .337 .384 .439 .816"/></feComponentTransfer></filter></svg>
 </body>
 </html>
