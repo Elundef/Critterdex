@@ -29,7 +29,7 @@ const TXT = {
         normal: "Normal", allOf: "show all in the collection ↓", kinds: "{0} kinds", enlarge: "Enlarge", clickClose: "click anywhere to close",
         lookShown: "shown", lookPicked: "picked with !look", lookHint: "pick the version your Critterdex shows: <code>{0} {1}</code> in chat",
         duelsTab: "Duels", duelIntro: "Your buddy fights for you. Challenge someone in chat, they have 2 minutes to !accept. Best of three rounds wins.",
-        duelKinds: "Three kinds of duel", dFriendly: "Friendly", dFriendlyT: "the winner gets +15 ✨ Stardust (up to 5 paid wins per stream)",
+        duelKinds: "Three kinds of duel", dFriendly: "Friendly", dFriendlyT: "just for glory: no Stardust, no risk",
         dDust: "For Stardust", dDustT: "both put the same amount in, the winner takes it all", dCritter: "For critters", dCritterT: "you each bet one critter, the winner keeps both. Shinies and legendaries need !accept shiny",
         power: "How strong is my buddy?", powerT: "Every round both buddies roll: power + a dice from 0 to 6. With an element advantage the roll counts ×1.5. The higher roll wins the round.",
         rarity: "Rarity", starsT: "Stars", starsNote: "★ 3 of the same critter · ★★ 9 · ★★★ 27: each star is +1 power", notCount: "Doesn't count: shiny (looks only) and buddy perks.",
@@ -64,7 +64,7 @@ const TXT = {
         normal: "Normal", allOf: "alle in der Sammlung zeigen ↓", kinds: "{0} Sorten", enlarge: "Vergrößern", clickClose: "irgendwo klicken zum Schließen",
         lookShown: "gezeigt", lookPicked: "mit !aussehen gewählt", lookHint: "wähle, welche Version dein Critterdex zeigt: <code>{0} {1}</code> im Chat",
         duelsTab: "Duelle", duelIntro: "Dein Buddy kämpft für dich. Fordere jemanden im Chat heraus, er hat 2 Minuten für !accept. Wer zuerst 2 Runden gewinnt, siegt.",
-        duelKinds: "Drei Arten von Duell", dFriendly: "Freundlich", dFriendlyT: "der Sieger bekommt +15 ✨ Sternenstaub (bis zu 5 bezahlte Siege pro Stream)",
+        duelKinds: "Drei Arten von Duell", dFriendly: "Freundlich", dFriendlyT: "nur für die Ehre: kein Sternenstaub, kein Risiko",
         dDust: "Um Sternenstaub", dDustT: "beide setzen gleich viel, der Sieger nimmt alles", dCritter: "Um Critter", dCritterT: "jeder setzt einen Critter, der Sieger behält beide. Shinies und Legendäre brauchen !accept shiny",
         power: "Wie stark ist mein Buddy?", powerT: "In jeder Runde würfeln beide Buddys: Stärke + ein Würfel von 0 bis 6. Mit Elementvorteil zählt der Wurf ×1,5. Der höhere Wurf gewinnt die Runde.",
         rarity: "Seltenheit", starsT: "Sterne", starsNote: "★ 3 gleiche Critter · ★★ 9 · ★★★ 27: jeder Stern ist +1 Stärke", notCount: "Zählt nicht: Shiny (nur Optik) und Buddy-Boni.",
@@ -1153,6 +1153,7 @@ const FX = {
   bait: ["🍖", "Bait active: rare critters twice as often", "Lockfutter aktiv: seltene Critter doppelt so oft"],
   charm: ["🍀", "Shiny Charm active", "Shiny-Glücksbringer aktiv"],
   burst: ["🎆", "Stardust Burst ×3", "Sternenregen ×3"],
+  pack: ["🤝", "Pack Explorer +2 Stardust (someone else explored too)", "Rudelforscher +2 Sternenstaub (jemand anderes hat auch erkundet)"],
   phoenix: ["🔥", "Phoenix Chick: ×3 Stardust", "Phönixküken: ×3 Sternenstaub"],
   whale: ["🐋", "Star Whale: ×2 Stardust", "Sternenwal: ×2 Sternenstaub"],
   paint: ["🎨", "painted! It was plain, the Graffiti Chameleon gave it its element", "bemalt! Er war schlicht, das Graffiti-Chamäleon gab ihm sein Element"],
@@ -1186,7 +1187,7 @@ function openCard(it, c, p) {
     ["shop", "rested", "wind", "trio", "double", "nest", "fresh"].forEach(k => has(k) && eff.push(fxLine(k)));
     if (has("lure")) eff.push(fxLine("lure"));
     else if (fx.lureon) eff.push(`<li><span>🧲</span>${esc(L("Lure active", "Köder aktiv"))} (${META.elements[fx.lureon] ? META.elements[fx.lureon].icon + " " + esc(nm(META.elements[fx.lureon])) : ""})</li>`);
-    ["bait", "charm", "paint", "burst", "phoenix", "whale", "new"].forEach(k => has(k) && eff.push(fxLine(k)));
+    ["bait", "charm", "paint", "burst", "pack", "phoenix", "whale", "new"].forEach(k => has(k) && eff.push(fxLine(k)));
     if (c.xmas) eff.push(c.xmas === "red" ? fxLine("xmas") : fxLine("xmasrare", ` (${esc(L(HAT_NAMES[c.xmas][0], HAT_NAMES[c.xmas][1]))})`));
     if (fx.star) eff.push(`<li><span>⭐</span>${esc(L("reached", "erreichte"))} ${"★".repeat(+fx.star)}</li>`);
   } else {
@@ -1226,7 +1227,9 @@ function openCard(it, c, p) {
   el.className = "card";
   el.innerHTML = `<div class="card-big"><div class="pop-stage">${sprite(c.species, variantOf(c), { scale: 5, shiny: c.shiny, xmas: c.xmas })}</div>
       <b>${esc(critterName(c))}${ogChip(c)}</b>${c.nick ? `<span class="nick">“${esc(c.nick)}”</span>` : ""}<small>#${c.num} · ${plink(c.owner)}</small>
-      <button class="pop-zoom">⤢ ${t("enlarge")}</button></div>
+      <button class="pop-zoom">⤢ ${t("enlarge")}</button>
+      <button class="pop-copy" title="${esc(L("copy the command, then paste it in chat", "Befehl kopieren und im Chat einfügen"))}">📋 <code>!buddy #${c.num}</code></button>
+      <small class="pop-copyperk">${buddyPerk({ species: c.species, element: c.element })}</small></div>
     <div class="card-info"><button class="pop-x" aria-label="close">✕</button>
       <dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("")}</dl>
       <h4>✨ ${L("Effects on this find", "Effekte bei diesem Fund")}</h4>
@@ -1239,6 +1242,12 @@ function openCard(it, c, p) {
   el.onclick = e => e.stopPropagation();
   el.querySelector(".pop-x").onclick = closeCard;
   el.querySelector(".pop-zoom").onclick = () => zoom(c.species, c, critterName(c).replace(nm(sp.name), "").trim());
+  el.querySelector(".pop-copy").onclick = async e => {
+    const b = e.currentTarget, cmd = "!buddy #" + c.num;
+    try { await navigator.clipboard.writeText(cmd); } catch { const ta = document.createElement("textarea"); ta.value = cmd; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
+    b.innerHTML = "✅ " + esc(L("copied! paste it in chat", "kopiert! im Chat einfügen"));
+    setTimeout(() => { b.innerHTML = `📋 <code>${cmd}</code>`; }, 2000);
+  };
   const r = el.getBoundingClientRect();
   if (r.bottom > window.innerHeight) window.scrollBy({ top: Math.min(r.top - 80, r.bottom - window.innerHeight + 16), behavior: "smooth" });
 }
