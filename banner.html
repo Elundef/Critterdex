@@ -8,7 +8,7 @@
   Streamlabs: Browser Source, URL https://elundef.github.io/Critterdex/banner.html, 1920 x 1080.
   Uses Streamer.bot's WebSocket server (same as overlay.html) for the habitat and the latest catch.
   URL options:  ?lang=de | en | both (alternates)   ?pos=br | bl | tr | tl (corner, default br)
-                ?every=8 (seconds per line)   ?ws=127.0.0.1:8080   ?test=1 (demo events)
+                ?every=8 (seconds per line)   ?pin=0 (don't keep the timer on screen for the last 2 min / swarms)   ?ws=127.0.0.1:8080   ?test=1 (demo events)
 -->
 <style>
   html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent;
@@ -38,7 +38,11 @@
   .line.below { transform: translateY(70%); opacity: 0; }
   .line.above { transform: translateY(-70%); opacity: 0; }
   .big { font-size: 27px; font-weight: 900; letter-spacing: .3px; text-shadow: 0 2px 0 #1a1430; }
+  .line:has(.tbar) { line-height: 1.12; }
   .small { font-size: 17px; font-weight: 600; color: #cfc6f5; margin-top: 1px; }
+  .tbar { height: 5px; width: 100%; min-width: 290px; margin-top: 4px; border-radius: 9px; background: rgba(255, 255, 255, .16); overflow: hidden; }
+  .tbar i { display: block; height: 100%; border-radius: 9px; background: #9fe3ff; transition: width 1s linear; }
+  .tbar.soon i { background: #ffd166; } .tbar.sw i { background: #ff8fd0; }
   .cmd { color: #ffd166; } .url { color: #9fe3ff; } .straw { color: #ff8fa3; }
 </style>
 </head>
@@ -52,14 +56,16 @@ const GLOW = { ice: "#9fdcff", fire: "#ff9a3c", shadow: "#8a5cc8", nature: "#9be
 const SITE = "elundef.github.io/Critterdex";
 const TXT = {
   en: { play: ["🐾 Critters", "type <span class='cmd'>!explore</span> to find critters"],
-        hab: (h, m) => [h, m > 0 ? `habitat · changes in ${m} min` : "current habitat"],
+        hab: (h, s) => [h, s ? `new habitat in ${s}` : "current habitat"],
+        swarm: (c, s) => [`🌀 ${c} swarm!`, `<span class='cmd'>!explore</span> now · ${s} left`],
         site: ["📖 Your Critterdex", `<span class='url'>${SITE}</span>`],
         shop: ["🍓 Critters shop", "<span class='straw'>strawberries</span> → lures, bait, Shiny Charm…"],
         tv: ["👀 See the critters in chat", "get the free <b>7TV</b> extension · 7tv.app"],
         found: (u, c) => [c, `just found by ${u}!`],
         newhab: h => ["🗺️ New habitat!", h] },
   de: { play: ["🐾 Critters", "tippe <span class='cmd'>!explore</span> und finde Critter"],
-        hab: (h, m) => [h, m > 0 ? `Lebensraum · wechselt in ${m} Min` : "aktueller Lebensraum"],
+        hab: (h, s) => [h, s ? `neuer Lebensraum in ${s}` : "aktueller Lebensraum"],
+        swarm: (c, s) => [`🌀 ${c}-Schwarm!`, `jetzt <span class='cmd'>!explore</span> · noch ${s}`],
         site: ["📖 Dein Critterdex", `<span class='url'>${SITE}</span>`],
         shop: ["🍓 Critters-Shop", "<span class='straw'>Erdbeeren</span> → Köder, Lockfutter, Glücksbringer…"],
         tv: ["👀 Critter-Emotes im Chat", "mit der kostenlosen <b>7TV</b>-Erweiterung · 7tv.app"],
@@ -96,7 +102,7 @@ function render(pair) {
   if (old) { old.classList.remove("in"); old.classList.add("above"); setTimeout(() => old.remove(), 600); }
   const el = document.createElement("div");
   el.className = "line below";
-  el.innerHTML = `<div class="big">${pair[0]}</div><div class="small">${pair[1]}</div>`;
+  el.innerHTML = `<div class="big">${pair[0]}</div><div class="small">${pair[1]}</div>${pair[2] || ""}`;
   text.appendChild(el);
   // grow the box to the widest line so nothing is cut off
   requestAnimationFrame(() => {
@@ -104,14 +110,38 @@ function render(pair) {
     el.classList.remove("below"); el.classList.add("in");
   });
 }
-function habLeft() { return habitat ? Math.max(0, habitat.left - Math.floor((Date.now() - habitat.at) / 60000)) : 0; }
+// ---------- timers: habitat change (45 min) and swarm (15 min) ----------
+// The timer rotates with the other lines; for the last 2 minutes and while a swarm runs it stays on screen.
+const HAB_SECS = 45 * 60, SWARM_SECS = 15 * 60, PIN = Q.get("pin") !== "0";
+let swarm = null, timerKind = "";          // swarm: { en, de, until }
+const habLeft = () => habitat && habitat.until ? Math.max(0, Math.round((habitat.until - Date.now()) / 1000)) : 0;
+const swarmLeft = () => swarm ? Math.max(0, Math.round((swarm.until - Date.now()) / 1000)) : 0;
+const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+const pinned = () => !PIN ? "" : swarmLeft() ? "swarm" : habLeft() && habLeft() <= 120 ? "hab" : "";
+function timerLine(k) {
+  const L = TXT[lang()], s = k === "swarm" ? swarmLeft() : habLeft(), c = `<span class="clk">${clock(s)}</span>`;
+  const [a, b] = k === "swarm" ? L.swarm(esc(swarm[lang()] || swarm.en), c) : s ? L.hab(`${habitat.icon} ${esc(habitat[lang()] || habitat.en)}`, c) : L.hab(`${habitat.icon} ${esc(habitat[lang()] || habitat.en)}`, 0);
+  return [a, b, s ? `<div class="tbar${k === "swarm" ? " sw" : s <= 120 ? " soon" : ""}"><i style="width:${Math.min(100, s / (k === "swarm" ? SWARM_SECS : HAB_SECS) * 100)}%"></i></div>` : ""];
+}
+setInterval(() => {                          // tick the clock of the line on screen
+  const el = text.querySelector(".line.in"), k = timerKind;
+  if (el && k && el.querySelector(".clk")) {
+    const s = k === "swarm" ? swarmLeft() : habLeft(), bar = el.querySelector(".tbar");
+    el.querySelector(".clk").textContent = clock(s);
+    if (bar) { bar.firstChild.style.width = Math.min(100, s / (k === "swarm" ? SWARM_SECS : HAB_SECS) * 100) + "%"; if (k === "hab") bar.classList.toggle("soon", s <= 120); }
+  }
+}, 1000);
 function nextLine() {
-  if (special.length) { render(special.shift()); return; }
+  if (special.length) { timerKind = ""; render(special.shift()); return; }
+  const pin = pinned();
+  if (pin) { if (timerKind !== pin || !text.querySelector(".line.in .clk")) { timerKind = pin; render(timerLine(pin)); } return; }
+  timerKind = "";
   const L = TXT[lang()];
   let k = order[step++ % order.length];
   if (k === "hab" && !habitat) k = "site";
   if (step % order.length === 0) { langTurn++; if (!shown || Date.now() - shownAt > 120000) { shown = null; cute(); } }
-  render(k === "hab" ? L.hab(`${habitat.icon} ${esc(habitat[lang()] || habitat.en)}`, habLeft()) : L[k]);
+  if (k === "hab") timerKind = "hab";
+  render(k === "hab" ? timerLine("hab") : L[k]);
 }
 nextLine();
 setInterval(nextLine, (parseFloat(Q.get("every")) || 8) * 1000);
@@ -120,10 +150,16 @@ function flash() { box.classList.remove("flash"); void box.offsetWidth; box.clas
 
 // ---------- events from the game ----------
 function handle(d) {
-  if (d.critters === "parade" && d.habitat) habitat = { icon: d.icon, en: d.en, de: d.de, left: d.left, at: Date.now() };
-  else if (d.critters === "habitat") {
+  if (d.critters === "parade") {
+    if (d.habitat) habitat = { icon: d.icon, en: d.en, de: d.de, until: Date.now() + (d.secs != null ? d.secs : d.left * 60) * 1000 };
+    if (d.secs != null) swarm = d.swarm ? { en: d.swarm.en, de: d.swarm.de, until: Date.now() + d.swarm.secs * 1000 } : null;
+  } else if (d.critters === "swarm" && d.info) {
+    swarm = { en: d.info.en, de: d.info.de, until: Date.now() + d.info.secs * 1000 };
+    flash(); nextLine();
+  } else if (d.critters === "habitat") {
     const fresh = !habitat || habitat.en !== (d.en || d.name);
-    habitat = { icon: d.icon || "🗺️", en: d.en || d.name, de: d.de || d.name, left: 45, at: Date.now() };
+    habitat = { icon: d.icon || "🗺️", en: d.en || d.name, de: d.de || d.name, until: Date.now() + HAB_SECS * 1000 };
+    swarm = null;                                        // a swarm ends with its habitat
     if (fresh) { special.push(TXT[lang()].newhab(`${habitat.icon} ${esc(habitat[lang()] || habitat.en)}`)); flash(); nextLine(); }
   } else if (["found", "shiny", "legendary"].includes(d.critters)) {
     setSprite(d); shown = d; shownAt = Date.now();

@@ -168,9 +168,9 @@ async function load() {
   }
   if (!DATA) DATA = { players: [], updated: null };
   DATA.players.forEach(p => {
-    p.list = p.critters.map(([num, species, element, shiny, finder, date, habitat, nick, fx, xmas, mods, pers, food]) =>
+    p.list = p.critters.map(([num, species, element, shiny, finder, date, habitat, nick, fx, xmas, mods, pers, food, gid, fed, friend]) =>
       ({ num, species, element, shiny: !!shiny, tries: shiny || 0, finder, time: date, date: String(date).slice(0, 10), habitat, nick: nick || "", fx: fx || "", xmas: xmas ? HAT_COLORS[xmas - 1] || "red" : false, mods: mods || "",
-         pers: pers == null ? -1 : pers, food: food == null ? -1 : food }))
+         pers: pers == null ? -1 : pers, food: food == null ? -1 : food, fixedId: gid || 0, fed: fed || 0, friend: friend || "" }))
       .filter(c => SPECIES[c.species]);
     IDX = null;
     p.speciesSet = new Set(p.list.map(c => c.species));
@@ -272,13 +272,14 @@ function renderTicker(d) {
     if (location.hash === h) openPendingCard(); else location.hash = h;
   };
 }
-let PENDING_CARD = null;
+let PENDING_CARD = null, SHOW_P = null;
 function openPendingCard() {
   const n = PENDING_CARD; PENDING_CARD = null;
   if (n == null || !$("#list")) return;
   setTimeout(() => {
     let it = $(`#list .item[data-num="${n}"]`);
     if (!it && FILTER !== "all") { const b = $('#filters .chip[data-k="all"]'); if (b) b.click(); it = $(`#list .item[data-num="${n}"]`); }
+    if (!it && SHOW_P) { SHOWN = 1e9; renderList(SHOW_P); it = $(`#list .item[data-num="${n}"]`); }    // further down the list
     if (!it) return;
     if (!it.classList.contains("open")) it.click();
     it.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -292,6 +293,10 @@ function applyData(d) {
   if (!d || !d.updated || (POLL_LAST && d.updated <= POLL_LAST)) return;
   POLL_LAST = d.updated;
   Object.assign(DATA, { habitat: d.habitat, habitatSince: d.habitatSince, swarm: d.swarm, visitor: d.visitor });   // keeps the countdown right
+  (d.players || []).forEach(n => {                          // cooldown bar: newest cooldown + last find
+    const p = DATA.players.find(x => x.name === n.name); if (!p) return;
+    p.cd = n.cd; p.lastSeen = (n.critters || []).filter(a => a[4] === n.name).reduce((m, a) => a[5] > m ? a[5] : m, "");
+  });
   header();
   renderTicker(d);
 }
@@ -329,9 +334,39 @@ function habCountdown() {
 }
 setInterval(habCountdown, 1000);
 
+// ⏳ !explore cooldown on a player's page: from their newest find (live feed or data) + their own cooldown.
+// Shown for an hour after their last explore; hidden players aren't in the live feed, so they get no bar.
+function cooldownBar() {
+  const el = $("#cdbar"), p = SHOW_P;
+  if (!el || !p) return;
+  const times = p.list.filter(c => c.finder === p.name).map(c => c.time)
+    .concat(LIVE.filter(x => x && x.p === p.name && Array.isArray(x.c)).map(x => x.c[5]), p.lastSeen || "").filter(Boolean).sort();
+  const last = times.length ? Date.parse(times[times.length - 1]) : 0, ago = (Date.now() - last) / 1000;
+  const cd = p.cd || 300 - 10 * (p.skills.quick || 0);
+  el.hidden = !!p.hidden || !last || ago > 3600;
+  if (el.hidden) return;
+  const left = Math.min(cd, Math.ceil(cd - ago)), ready = left <= 0;
+  el.classList.toggle("ready", ready);
+  el.innerHTML = `<span>${ready ? "✅ " + L("Ready to <code>!explore</code>", "Bereit für <code>!explore</code>")
+    : `⏳ ${L("Next <code>!explore</code> in", "Nächstes <code>!explore</code> in")} <b>${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}</b>`}</span>
+    <div class="bar"><i style="width:${ready ? 100 : Math.max(0, 100 - left / cd * 100)}%"></i></div>`;
+}
+setInterval(cooldownBar, 1000);
+
 function route() {
   header();
-  const m = location.hash.match(/^#player=(.+)$/);
+  let m = location.hash.match(/^#player=(.+)$/);
+  const cm = location.hash.match(/^#critter=(\d+)$/);        // 🔗 direct link to one critter: its owner's page, card open
+  if (cm && DATA.players.length) {
+    if (!IDX) buildIdx();
+    const c = IDX.all.find(x => x.gid === +cm[1]);
+    if (c) { m = [0, encodeURIComponent(c.owner)]; PENDING_CARD = c.num; }
+    else {
+      closePop(); document.querySelectorAll("[data-nav]").forEach(a => a.classList.remove("on"));
+      $("#app").innerHTML = `<section class="board"><h2>🔎 ${esc(L(`Critter #${cm[1]} isn't here`, `Critter #${cm[1]} ist nicht hier`))}</h2><p class="hint">${esc(L("It may not have been found yet, or its owner deleted their data.", "Vielleicht wurde er noch nicht gefunden, oder die Daten der Person wurden gelöscht."))}</p></section>`;
+      return;
+    }
+  }
   closePop();
   if (location.hash === "#odds") history.replaceState(null, "", "#habitats");
   const tab = ["#stats", "#perks", "#duels", "#rare", "#habitats", "#howto", "#db"].includes(location.hash) ? location.hash : m ? "-" : "#";
@@ -351,6 +386,7 @@ const CMD_GROUPS = [
     ["!critter #12", "details of one critter by its number: personality, favourite food and dex entry too", "Details zu einem Critter über seine Nummer, auch Persönlichkeit, Lieblingsessen und Dex-Eintrag"],
     ["!show #12", "show one of your critters big on stream", "einen deiner Critter groß im Stream zeigen"]]],
   ["🐾", "Your critters", "Deine Critter", [
+    ["!feed", "give your buddy its favourite food (you sometimes find some while exploring with it)", "deinem Buddy sein Lieblingsessen geben (manchmal findest du welches beim Erkunden mit ihm)"],
     ["!buddy #12", "pick your buddy: it gives a perk from its element, legendaries an extra one of their own", "Buddy wählen: er gibt einen Bonus seines Elements, Legendäre zusätzlich einen eigenen"],
     ["!perks", "what every element and legendary buddy gives (!perks legendary, !perks yeti)", "was jedes Element und jeder legendäre Buddy bringt (!perks legendär, !perks yeti)"],
     ["!name #12 Fluffy", "give one of your critters a name", "einem deiner Critter einen Namen geben"],
@@ -358,6 +394,7 @@ const CMD_GROUPS = [
   ["🤝", "With others", "Mit anderen", [
     ["!give @name #12", "gift a critter (then !confirm)", "einen Critter verschenken (dann !confirm)"],
     ["!trade @name #12 #5", "offer your #12 for their #5", "dein #12 gegen sein #5 anbieten"],
+    ["!trade random @name", "dare someone: you swap one random critter each, even shinies and legendaries (only buddies are safe)", "fordere jemanden heraus: ihr tauscht je einen zufälligen Critter, auch Shinys und Legendäre (nur Buddys sind sicher)"],
     ["!duel @name", "buddies fight: friendly, for Stardust (!duel @name 50) or for critters (!duel @name #12 #5)", "Buddys kämpfen: freundlich, um Sternenstaub (!duel @Name 50) oder um Critter (!duel @Name #12 #5)"],
     ["!accept / !decline", "answer a trade or duel (rare ones: !accept shiny)", "Tausch oder Duell beantworten (seltene: !accept shiny)"]]],
   ["⭐", "Grow stronger", "Stärker werden", [
@@ -476,8 +513,9 @@ function showPlayer(name) {
     <section class="profile">
       <div>${buddy ? sprite(buddy.species, variantOf(buddy), { scale: 5, shiny: buddy.shiny, xmas: buddy.xmas, mod: buddy.mods }) : sprite("fox", "normal", { scale: 5, unknown: true })}</div>
       <div><h1>${esc(crowned(p.name))}</h1>
-        <div class="buddy-note">${buddy ? `🐾 ${t("buddy")}: ${buddy.nick ? `<b>“${esc(buddy.nick)}”</b> · ` : ""}${esc(critterName(buddy))} (#${buddy.num})` : t("nobuddy")}</div>
+        <div class="buddy-note">${buddy ? `🐾 ${t("buddy")}: ${buddy.nick ? `<b>“${esc(buddy.nick)}”</b> · ` : ""}${buddy.friend ? "💖 " : ""}${esc(critterName(buddy))} (#${buddy.num})` : t("nobuddy")}</div>
         ${buddy ? `<div class="buddy-perk">${buddyPerk(buddy)}</div>` : ""}
+        <div class="cdbar" id="cdbar" hidden></div>
         ${p.hidden ? `<div class="hidden-note">🙈 ${esc(L("not on the leaderboards", "nicht in den Bestenlisten"))}</div>` : ""}
         <div class="stats">
           <div class="stat"><b>${p.speciesSet.size}/${ORDER.length}</b><span>${t("dex")}</span><div class="bar"><i style="width:${pct}%"></i></div></div>
@@ -499,8 +537,8 @@ function showPlayer(name) {
     <div class="filters" id="filters"></div><div class="list" id="list"></div>
     <button class="more" id="more">${t("more")}</button>`;
 
-  FILTER = "all"; SHOWN = 120;
-  renderFilters(p); renderList(p);
+  FILTER = "all"; SHOWN = 120; SHOW_P = p;
+  renderFilters(p); renderList(p); cooldownBar();
   if (PENDING_CARD != null) openPendingCard();
   $("#app").querySelectorAll(".tile[data-species]").forEach(b => b.onclick = e => { e.stopPropagation(); openPop(b, p); });
   $("#more").onclick = () => { SHOWN += 240; renderList(p); };
@@ -1275,7 +1313,7 @@ function dbRender() {
   $("#db-list").innerHTML = show.map(({ c, who }, i) => {
     const h = META.habitats[c.habitat];
     return `<div class="item ${c.shiny ? "isshiny" : ""}" data-i="${i}" tabindex="0">${sprite(c.species, variantOf(c), { scale: 2, shiny: c.shiny, xmas: c.xmas, mod: c.mods })}
-      <div><div class="t"><em>#${c.num}</em>${esc(critterName(c))}${c.nick ? ` <b class="nick">“${esc(c.nick)}”</b>` : ""}</div>
+      <div><div class="t"><em>#${c.num}</em>${c.friend ? "💖 " : ""}${esc(critterName(c))}${c.nick ? ` <b class="nick">“${esc(c.nick)}”</b>` : ""}</div>
       <div class="m">${plink(who)} · ${esc(c.date)}${h ? " · " + h.icon + " " + esc(nm(h)) : ""}</div></div></div>`;
   }).join("") + (rows.length > DB.shown ? `<button class="chip more" id="db-more">${esc(L(`Show more (${(rows.length - DB.shown).toLocaleString(LANG)} left)`, `Mehr zeigen (noch ${(rows.length - DB.shown).toLocaleString(LANG)})`))}</button>` : "");
   $("#db-list").querySelectorAll(".item").forEach(it => it.onclick = e => { if (e.target.closest("a")) return; const x = show[+it.dataset.i]; openCard(it, x.c, x.p); });
@@ -1424,9 +1462,21 @@ function showStats() {
       <div><h2>🗺️ ${t("habitats")}</h2><div class="board">${bars(habRows, all.length)}</div>
            <h2>✅ ${t("groupsDone")} <small>${t("players_done")}</small></h2><div class="board">${bars(groupRows, P.length)}</div></div>
     </div>
+    ${fedTable(P)}
     <h2>📖 ${t("perspecies")}</h2>
     <div class="board"><table class="tbl"><tbody>${species}</tbody></table></div>
     ${nerdStats(P)}`;
+}
+
+// 🍽️ who feeds their buddy the most (!feed)
+function fedTable(P) {
+  const rows = P.filter(p => !p.hidden).flatMap(p => p.list.filter(c => c.fed).map(c => ({ c, p: p.name }))).sort((a, b) => b.c.fed - a.c.fed).slice(0, 20);
+  if (!rows.length) return "";
+  return `<h2>🍽️ ${L("Best-fed critters", "Bestgefütterte Critter")}</h2>
+    <div class="board"><table class="tbl"><tbody><tr><th></th><th>Critter</th><th>${L("Owner", "Besitzer")}</th><th>${L("Favourite food", "Lieblingsessen")}</th><th class="r">${L("Fed", "Gefüttert")}</th></tr>
+    ${rows.map(({ c, p }) => { const fo = (META.foods || [])[c.food];
+      return `<tr><td>${sprite(c.species, variantOf(c), { scale: 1, shiny: c.shiny, xmas: c.xmas, mod: c.mods })}</td><td>${c.friend ? "💖 " : ""}${esc(critterName(c))}${c.nick ? ` <b class="nick">“${esc(c.nick)}”</b>` : ""}</td><td>${plink(p)}</td><td>${fo ? fo.icon + " " + esc(nm(fo)) : ""}</td><td class="r"><b>${fmt(c.fed)}×</b></td></tr>`; }).join("")}
+    </tbody></table></div>`;
 }
 
 // ------------------------------------------------------------------ the nerd corner: everything we can squeeze out of the data
@@ -1770,7 +1820,7 @@ function renderList(p) {
   $("#list").innerHTML = rows.slice(0, SHOWN).map(c => {
     const h = META.habitats[c.habitat];
     return `<div class="item ${c.shiny ? "isshiny" : ""}" data-num="${c.num}" tabindex="0">${sprite(c.species, variantOf(c), { scale: 2, shiny: c.shiny, xmas: c.xmas, mod: c.mods })}
-      <div><div class="t"><em>#${c.num}</em>${esc(critterName(c))}${c.nick ? ` <b class="nick">“${esc(c.nick)}”</b>` : ""}${ogChip(c)}</div>
+      <div><div class="t"><em>#${c.num}</em>${c.friend ? "💖 " : ""}${esc(critterName(c))}${c.nick ? ` <b class="nick">“${esc(c.nick)}”</b>` : ""}${ogChip(c)}</div>
       <div class="m">${t("foundby")} ${c.finder === "-" ? t("deletedPlayer") : esc(c.finder)} · ${esc(c.date)}${h ? " · " + h.icon + " " + esc(nm(h)) : ""}</div></div></div>`;
   }).join("") || `<p class="empty">${t("none")}</p>`;
   $("#more").style.display = rows.length > SHOWN ? "" : "none";
@@ -1789,7 +1839,7 @@ function buildIdx() {                                   // facts that need all p
   all.sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : a.num - b.num));
   const spN = {}, kind = {}, groups = {}, freq = {}, habTot = {}, elTot = {}, last = {}, seenSp = new Set(), finderN = {};
   all.forEach((c, i) => {
-    c.gid = i + 1;                                      // 🌍 global number: n-th critter ever found, by find time
+    c.gid = c.fixedId || i + 1;                         // 🌍 permanent number from the bot: n-th critter ever found
     c.nthSpecies = spN[c.species] = (spN[c.species] || 0) + 1;
     const k = c.species + "|" + c.element + "|" + (c.shiny ? 1 : 0);
     kind[k] = (kind[k] || 0) + 1;
@@ -1897,6 +1947,8 @@ function openCard(it, c, p) {
     [L("Rarity", "Seltenheit"), rarityLabel(sp.rarity) + (c.shiny ? ` · ✨ Shiny${c.tries ? ` ${L("after", "nach")} <b>${fmt(c.tries)}</b> ${t("tries")}` : ""}` : "")],
     [L("Element", "Element"), c.element ? META.elements[c.element].icon + " " + esc(nm(META.elements[c.element])) : t("normal")],
     traitsOf(c) ? [L("Personality", "Persönlichkeit"), traitsOf(c)] : null,
+    c.fed ? [L("Fed", "Gefüttert"), `🍽️ <b>${fmt(c.fed)}×</b>`] : null,
+    c.friend ? [L("Best friends", "Beste Freunde"), `💖 ${L("since", "seit")} <b>${esc(new Date(c.friend + "T12:00:00").toLocaleDateString(loc, { day: "numeric", month: "long", year: "numeric" }))}</b>`] : null,
     pos ? [L("Find", "Fund"), `${pos.split("/")[0]} ${L("of", "von")} ${pos.split("/")[1]} ${L("in one explore", "in einer Erkundung")}`] : null,
     together.length ? [L("Found together with", "Zusammen gefunden mit"), together.map(x => `${sprite(x.species, variantOf(x), { scale: 1, shiny: x.shiny, xmas: x.xmas, mod: x.mods })} ${esc(critterName(x))}`).join(", ")] : null,
     buddy ? [L("Buddy at the time", "Buddy damals"), buddy] : null,
@@ -1908,11 +1960,12 @@ function openCard(it, c, p) {
   const el = document.createElement("div");
   el.className = "card";
   el.innerHTML = `<div class="card-big"><div class="pop-stage">${sprite(c.species, variantOf(c), { scale: 5, shiny: c.shiny, xmas: c.xmas, mod: c.mods })}</div>
-      <b>${esc(critterName(c))}${ogChip(c)}</b>${c.nick ? `<span class="nick">“${esc(c.nick)}”</span>` : ""}<small>#${c.num} · ${plink(c.owner)}</small>
+      <b>${c.friend ? "💖 " : ""}${esc(critterName(c))}${ogChip(c)}</b>${c.nick ? `<span class="nick">“${esc(c.nick)}”</span>` : ""}<small>#${c.num} · ${plink(c.owner)}</small>
       ${dexLine(sp)}
       <button class="pop-zoom">⤢ ${t("enlarge")}</button>
-      <button class="pop-copy" title="${esc(L("copy the command, then paste it in chat", "Befehl kopieren und im Chat einfügen"))}">📋 <code>!buddy #${c.num}</code></button>
-      <small class="pop-copyperk">${buddyPerk({ species: c.species, element: c.element })}</small></div>
+      <button class="pop-copy pop-link" title="${esc(L("copy a link that opens exactly this critter", "Link kopieren, der genau diesen Critter öffnet"))}">🔗 ${L("Copy link", "Link kopieren")}</button>
+      <button class="pop-copy pop-cmd" title="${esc(L("copy the command, then paste it in chat", "Befehl kopieren und im Chat einfügen"))}">📋 <code>!buddy #${c.num}</code></button>
+      <small class="pop-copyperk">${buddyPerk(c)}</small></div>
     <div class="card-info"><button class="pop-x" aria-label="close">✕</button>
       <dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("")}</dl>
       <h4>✨ ${L("Effects on this find", "Effekte bei diesem Fund")}</h4>
@@ -1925,9 +1978,18 @@ function openCard(it, c, p) {
   el.onclick = e => e.stopPropagation();
   el.querySelector(".pop-x").onclick = closeCard;
   el.querySelector(".pop-zoom").onclick = () => zoom(c.species, c, critterName(c).replace(nm(sp.name), "").trim());
-  el.querySelector(".pop-copy").onclick = async e => {
+  const copy = async s => { try { await navigator.clipboard.writeText(s); } catch { const ta = document.createElement("textarea"); ta.value = s; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); } };
+  el.querySelector(".pop-link").onclick = async e => {
+    const b = e.currentTarget, old = b.innerHTML;
+    if (b.dataset.busy) return;
+    b.dataset.busy = 1;
+    await copy(location.origin + location.pathname + "#critter=" + c.gid);
+    b.innerHTML = "✅ " + esc(L("link copied!", "Link kopiert!"));
+    setTimeout(() => { b.innerHTML = old; delete b.dataset.busy; }, 2000);
+  };
+  el.querySelector(".pop-cmd").onclick = async e => {
     const b = e.currentTarget, cmd = "!buddy #" + c.num;
-    try { await navigator.clipboard.writeText(cmd); } catch { const ta = document.createElement("textarea"); ta.value = cmd; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
+    await copy(cmd);
     b.innerHTML = "✅ " + esc(L("copied! paste it in chat", "kopiert! im Chat einfügen"));
     setTimeout(() => { b.innerHTML = `📋 <code>${cmd}</code>`; }, 2000);
   };

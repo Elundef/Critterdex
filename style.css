@@ -600,3 +600,10 @@ button.tile.open { border-color: var(--accent); }
 
 /* 📖 dex entry */
 .dex { margin: 6px auto 2px; max-width: 26em; font-style: italic; font-size: .86em; opacity: .85; text-align: center; line-height: 1.35; }
+
+/* ⏳ !explore cooldown on a player's page */
+.cdbar { max-width: 340px; margin: 8px 0 4px; font-size: 14px; }
+.cdbar[hidden] { display: none; }
+.cdbar .bar { height: 8px; }
+.cdbar .bar i { background: var(--accent); transition: width 1s linear; }
+.cdbar.ready .bar i { background: var(--good); }
