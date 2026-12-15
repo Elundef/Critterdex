@@ -225,13 +225,29 @@ function header() {
   renderTicker();
 }
 
-// 🐾 live strip of the latest finds: checks for new data every 90 s, new critters slide in
-let TICK = null, TICK_SEEN = null;
+// 🐾 live strip of the latest finds: new critters slide in. The bot also sends every find to a small
+// Cloudflare Worker (the live feed), which this page asks every 5 s, so finds show up within seconds.
+const LIVE_URL = "https://critters-live.critters-worker.workers.dev/latest";
+let TICK = null, TICK_SEEN = null, LIVE = [], LIVE_AT = 0;
+async function pollLive() {
+  if (document.hidden) return;
+  try {
+    const r = await fetch(LIVE_URL, { cache: "no-store" });
+    if (!r.ok) return;
+    const j = await r.json();
+    if (!j.updated || j.updated === LIVE_AT) return;
+    LIVE_AT = j.updated; LIVE = Array.isArray(j.finds) ? j.finds : [];
+    if (DATA) { TICK = tickerItems(DATA); renderTicker(); }
+  } catch { /* live feed down: the GitHub data still updates the strip */ }
+}
+setInterval(pollLive, 5000);
 function tickerItems(d) {
-  return (d.players || []).flatMap(p => (p.critters || []).map(a => ({ num: a[0], species: a[1], element: a[2] || "", shiny: !!a[3],
+  const live = LIVE.filter(x => x && x.p && Array.isArray(x.c)).map(x => ({ name: x.p, critters: [x.c] }));
+  const seen = new Set();
+  return [...(d.players || []), ...live].flatMap(p => (p.critters || []).map(a => ({ num: a[0], species: a[1], element: a[2] || "", shiny: !!a[3],
       finder: a[4], time: a[5], xmas: a[9] ? HAT_COLORS[a[9] - 1] || "red" : false, mods: a[10] || "", key: p.name + "#" + a[0] })))
-    .filter(c => SPECIES[c.species] && c.finder && c.finder !== "-")
-    .sort((a, b) => String(b.time).localeCompare(String(a.time))).slice(0, 20);
+    .filter(c => SPECIES[c.species] && c.finder && c.finder !== "-" && !seen.has(c.key) && seen.add(c.key))
+    .sort((a, b) => String(b.time).localeCompare(String(a.time)) || b.num - a.num).slice(0, 20);
 }
 function renderTicker(d) {
   const box = $("#ticker");
@@ -1919,4 +1935,4 @@ window.addEventListener("hashchange", route);
 $("#q").addEventListener("change", e => { const v = e.target.value.trim(); if (v) location.hash = "player=" + encodeURIComponent(v); e.target.value = ""; });
 $("#lang").onclick = () => { LANG = LANG === "en" ? "de" : "en"; localStorage.setItem("critters-lang", LANG); route(); };
 document.querySelector("[data-home]").onclick = e => { e.preventDefault(); history.pushState("", "", location.pathname); route(); };
-load();
+load().then(pollLive);
