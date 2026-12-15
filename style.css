@@ -548,6 +548,7 @@ button.tile.open { border-color: var(--accent); }
 /* 🔍 tiny / 🐘 giant: drawn smaller or bigger, standing on the same ground */
 .mw.mod-tiny { transform: scale(.55); transform-origin: 50% 100%; }
 .mw.mod-giant { transform: scale(1.45); transform-origin: 50% 100%; z-index: 1; }
+.item .mw.mod-giant, .rm .mw.mod-giant, .tk .mw.mod-giant { transform: scale(1.2); }   /* in list rows: still bigger, but stays out of the text */
 
 .stat.stat-f { cursor: pointer; transition: transform .12s, box-shadow .12s; }
 .stat.stat-f:hover, .stat.stat-f:focus-visible { transform: translateY(-2px); box-shadow: 0 0 0 2px var(--accent, #ffb84a); }

@@ -1213,7 +1213,7 @@ function rarestFinds(shiny, n = 10) {
 
 let RARE_ROWS = [];
 // ---------- 🔎 Database: every critter of every player, filterable ----------
-const DB = { q: "", sp: "", el: "*", hab: "", kind: "", sort: "new", shown: 120 };
+const DB = { q: "", sp: "", el: "*", hab: "", kinds: [], sort: "new", shown: 120 };
 function dbAll() {
   return DATA.players.filter(p => !p.hidden).flatMap(p => p.list.map(c => ({ c, who: p.name, p })));
 }
@@ -1239,13 +1239,16 @@ function showDb() {
       <select id="db-hab">${opt("", L("All habitats", "Alle Lebensräume"), DB.hab)}${habSeen.map(h => opt(h, META.habitats[h].icon + " " + nm(META.habitats[h]), DB.hab)).join("")}</select>
       <select id="db-sort">${opt("new", L("Newest first", "Neueste zuerst"), DB.sort)}${opt("old", L("Oldest first", "Älteste zuerst"), DB.sort)}${opt("rare", L("Rarest first", "Seltenste zuerst"), DB.sort)}</select>
     </div>
-    <div class="filters db-k">${kinds.map(([k, l]) => `<button class="chip ${k === DB.kind ? "on" : ""}" data-k="${esc(k)}">${esc(l)}</button>`).join("")}</div>
+    <div class="filters db-k">${kinds.map(([k, l]) => `<button class="chip ${(k ? DB.kinds.includes(k) : !DB.kinds.length) ? "on" : ""}" data-k="${esc(k)}">${esc(l)}</button>`).join("")}</div>
     <div class="db-n" id="db-n"></div><div class="list" id="db-list"></div></section>`;
   const upd = () => { DB.shown = 120; dbRender(); };
   $("#db-q").oninput = e => { DB.q = e.target.value; upd(); };
   for (const [id, k] of [["db-sp", "sp"], ["db-el", "el"], ["db-hab", "hab"], ["db-sort", "sort"]]) $("#" + id).onchange = e => { DB[k] = e.target.value; upd(); };
   $("#app").querySelectorAll(".db-k .chip").forEach(b => b.onclick = () => {
-    DB.kind = b.dataset.k; $("#app").querySelectorAll(".db-k .chip").forEach(x => x.classList.toggle("on", x === b)); upd(); });
+    // several chips can be on at once: a critter must match all of them ("Everything" clears them)
+    const k = b.dataset.k;
+    DB.kinds = !k ? [] : DB.kinds.includes(k) ? DB.kinds.filter(x => x !== k) : [...DB.kinds, k];
+    $("#app").querySelectorAll(".db-k .chip").forEach(x => x.classList.toggle("on", x.dataset.k ? DB.kinds.includes(x.dataset.k) : !DB.kinds.length)); upd(); });
   dbRender();
 }
 function dbMatchKind(c, k) {
@@ -1260,7 +1263,7 @@ function dbMatchKind(c, k) {
 function dbRender() {
   const q = DB.q.trim().toLowerCase();
   let rows = dbAll().filter(({ c, who }) => (!DB.sp || c.species === DB.sp) && (DB.el === "*" || (c.element || "") === DB.el)
-    && (!DB.hab || c.habitat === DB.hab) && dbMatchKind(c, DB.kind)
+    && (!DB.hab || c.habitat === DB.hab) && DB.kinds.every(k => dbMatchKind(c, k))
     && (!q || critterName(c).toLowerCase().includes(q) || (c.nick || "").toLowerCase().includes(q) || who.toLowerCase().includes(q)
       || (SPECIES[c.species] && (SPECIES[c.species].name.en + " " + SPECIES[c.species].name.de).toLowerCase().includes(q))));
   if (DB.sort === "rare") rows = rows.map(x => ({ ...x, o: critterOdds(x.c).odds })).sort((a, b) => b.o - a.o);
@@ -1886,6 +1889,7 @@ function openCard(it, c, p) {
   const { pSp, pEl, pHat, lk, help, odds: kindOdds } = critterOdds(c);
   const together = g.filter(x => x !== c);
   const rows = [
+    fx.clip && /^[\w-]+$/.test(fx.clip) ? [L("Clip", "Clip"), `<a class="clip" href="https://clips.twitch.tv/${fx.clip}" target="_blank" rel="noopener">🎬 ${L("Watch the moment", "Den Moment ansehen")}</a>`] : null,
     [L("Found by", "Gefunden von"), plink(c.finder) + (c.finder !== c.owner && c.finder !== "-" ? ` <small>· ${L("now owned by", "gehört jetzt")} ${plink(c.owner)} (${L("gift, trade or duel", "Geschenk, Tausch oder Duell")})</small>` : "")],
     [L("Critter ID", "Critter-ID"), `<b>🌍 #${fmt(c.gid)}</b> <small>· ${L(`the ${ordinal(c.gid)} critter ever found`, `der ${fmt(c.gid)}. Critter überhaupt`)}</small>`],
     [L("When", "Wann"), esc(when.toLocaleString(loc, { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" })) + ` <small>· ${ago(Date.now() - when)}</small>`],
