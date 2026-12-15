@@ -1755,9 +1755,10 @@ function luckChartHover(root) {
   svg.addEventListener("pointerleave", () => { cross.style.display = dot.style.display = tip.style.display = "none"; });
 }
 
+const LOOKS_START = "2026-12-14T04:36:00Z";          // special looks exist since then: older finds had no chance
 function luckPop(p, kind) {
   if (!IDX) buildIdx();
-  const own = DATA.players.flatMap(q => q.list).filter(c => c.finder === p.name), fmtN = x => x.toLocaleString(LANG, { maximumFractionDigits: x < 10 ? 2 : 0 });
+  const own = DATA.players.flatMap(q => q.list).filter(c => c.finder === p.name && (kind !== "looks" || c.time >= LOOKS_START)), fmtN = x => x.toLocaleString(LANG, { maximumFractionDigits: x < 10 ? 2 : 0 });
   const isLeg = c => SPECIES[c.species] && SPECIES[c.species].rarity === "legendary";
   let icon, title, k, lam, lines = [], list, hitOf, probOf;
   if (kind === "shiny") {
@@ -1785,6 +1786,7 @@ function luckPop(p, kind) {
     icon = "🌟"; title = L("Special looks", "Besondere Looks");
     const seen = [...new Set(list.flatMap(looksOf))];
     lines.push(seen.map(m => `${LOOKS[m][0]} ${m === "glitch" ? "1/???" : "1/" + Math.round(1 / LOOKS[m][1]).toLocaleString(LANG)}`).join(" · "));
+    lines.push(L("Special looks exist since 14 December 2026. Only finds since then count here.", "Besondere Looks gibt es seit dem 14. Dezember 2026. Hier zählen nur Funde seitdem."));
   }
   const z = document.createElement("div");
   z.className = "luck-pop";
