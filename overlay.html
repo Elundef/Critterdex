@@ -472,7 +472,7 @@ function next() {
     : find && look ? look
     : e.critters === "legendary" || e.critters === "shiny" ? e.critters
     : e.critters === "found" ? ( (mods.includes("giant") ? "giant" : mods.includes("tiny") ? "tiny" : e.xmas ? "xmas" : "found"))
-    : e.critters);
+    : e.critters, e.species);
   setTimeout(() => { el.remove(); busy = false; next(); }, ms);
 }
 window.critterShow = push;
@@ -603,9 +603,17 @@ const SFX = {
 };
 // With Streamer.bot connected, it plays the Celeste sound from your PC (data\critters\sounds); otherwise the chiptune plays.
 // ?sound=chip always uses the chiptune.
-function sfx(k) {
+// Every legendary has its own jingle (jingles/<species>.wav, our own compositions). If it can't be played: the chiptune fanfare.
+function jingle(sp) {
+  const a = new Audio(`jingles/${encodeURIComponent(sp)}.wav`), old = () => { try { play("legendary"); } catch (err) { } };
+  a.volume = Math.min(1, parseFloat(Q.get("vol")) || .6); let failed = false;
+  const fail = () => { if (!failed) { failed = true; old(); } };
+  a.onerror = fail; a.play().catch(fail);
+}
+function sfx(k, sp = "") {
   if (k === "found" && !Q.get("foundsound")) return;   // the most common event: silent unless ?foundsound=1
   if (!SND || !SFX[k]) return;
+  if (k === "legendary" && sp) { jingle(sp); return; }              // always from here, also with ?sound=celeste
   if (Q.get("sound") === "celeste" && WS && WS.readyState === 1) {
     WS.send(JSON.stringify({ request: "DoAction", id: "snd", action: { name: Q.get("action") || "Critters" }, args: { critterSound: k } }));
     return;

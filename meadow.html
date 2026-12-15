@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Critter meadow</title>
+<!--
+  Critter meadow: the buddies of everyone in chat hang out on a meadow. For breaks and the start/end of the stream.
+  Streamlabs: Browser Source, URL https://elundef.github.io/Critterdex/meadow.html, 1920 x 1080.
+  Needs the same things as parade.html (Streamer.bot's WebSocket server + the "Present Viewers" trigger).
+  Day, evening and night follow your clock, October is Halloween, and the game's weather shows up by itself.
+  URL options:  ?t=day|eve|night|spooky (fixed scene)  ?max=16 (most critters)  ?names=0  ?ws=127.0.0.1:8080  ?demo=1 (example critters + buttons)
+-->
+<style>
+html,body{margin:0;height:100%;background:transparent;overflow:hidden;font-family:"Segoe UI",system-ui,sans-serif}
+#wrap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+canvas{width:min(100vw,177.78vh);aspect-ratio:16/9;display:block;image-rendering:auto}
+#bar{position:absolute;left:0;right:0;bottom:10px;display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+#bar button{font:600 13px "Segoe UI",sans-serif;color:#fff;background:rgba(30,24,52,.82);border:1px solid #6b5fa8;border-radius:99px;padding:5px 13px;cursor:pointer}
+#bar button.on{background:#ffb84a;color:#2a1d08;border-color:#ffb84a}
+</style></head><body><div id="wrap"><canvas id="c" width="1920" height="1080"></canvas></div><div id="bar"></div>
+<script>
+const SPR = {}, CREW = [];
+const W = 480, H = 270, S = 4, cv = document.getElementById("c"), X = cv.getContext("2d");
+const GLOW = { ice:"#9fdcff", fire:"#ff9a3c", shadow:"#8a5cc8", nature:"#9be07a", water:"#6fd0ff", storm:"#c8b8ff", light:"#fff2b0", crystal:"#7ff0e4", cosmic:"#6f7fff", flower:"#ffd1e3", shiny:"#ffe27a" };
+const ROWS = ["normal","shiny","fire","water","nature","flower","ice","storm","crystal","light","shadow","cosmic"];
+const T = {
+  day:    { name:"☀️ Day", sky:["#6cc4ee","#8fd6f2","#b6e6f3","#dcf3ee"], far:"#8cc6b0", mid:"#68ad80", g:["#7cc45c","#6fb753","#63aa4c","#589d46"], leaf:["#2f7d4a","#3f9655","#58ad5f"], trunk:"#6b4a35", water:["#4aa3d8","#7cc7ea"], tint:null, orb:["#fff3b0","#ffe27a",390,38,13] },
+  eve:    { name:"🌇 Evening", sky:["#4b3f7d","#9a5a8f","#e88a76","#ffc98a"], far:"#8b6a93", mid:"#6a6a86", g:["#7f9a54","#718c4d","#647f48","#577243"], leaf:["#3a5a48","#4d7050","#6d8654"], trunk:"#513a38", water:["#a5688f","#f0a07c"], tint:["#ff8a50",.12], orb:["#ffe3a0","#ffb35c",360,84,16], fire:1, flies:6 },
+  night:  { name:"🌙 Night", sky:["#12122e","#1b1c45","#28295c","#39407a"], far:"#2b3563", mid:"#253c5a", g:["#2f5a52","#29504b","#244745","#1f3e3f"], leaf:["#16343a","#1d4344","#28564f"], trunk:"#2b2335", water:["#27407c","#5a78b8"], tint:["#10123c",.30], orb:["#f4f2dc","#d5d6c8",96,40,12], stars:1, fire:1, flies:22 },
+  spooky: { name:"🎃 Halloween", sky:["#1c0f33","#3a1850","#6b2758","#b5483f"], far:"#3d2150", mid:"#2f1c40", g:["#4a4a3c","#414236","#393a32","#31322d"], leaf:["#7a3a1c","#a8521f","#d0722b"], trunk:"#20152a", water:["#3b4d3a","#86b255"], tint:["#3a1048",.20], orb:["#ffc46b","#f39a3d",330,62,27], stars:1, fire:1, flies:8, spooky:1 } };
+const GREY = { name:"🌧️ Rain", sky:["#56647f","#6b7a93","#8593a6","#a2aeb9"], far:"#6d8592", mid:"#587a73", g:["#5b9357","#51864f","#487a49","#3f6d43"], leaf:["#28604a","#357352","#47865c"], trunk:"#51403a", water:["#47789c","#8fb4c8"], tint:["#33436a",.16], clouds:"#75829a" };      // daylight while it rains or storms
+const SNOWY = { ...T.day, sky: ["#8fa6c2", "#a9bdd2", "#c5d3e1", "#dde6ee"], far: "#b9cbd8", mid: "#9db8c0", g: ["#eef4fa", "#e2ecf5", "#d6e3ef", "#c9d9e8"], leaf: ["#4f7f74", "#8fb3b5", "#f2f8fc"], water: ["#8fbcd8", "#c9e4f2"], orb: null, clouds: "#e6edf4", snowy: 1 };
+const Q = new URLSearchParams(location.search), DEMO = !!CREW.length || Q.get("demo") === "1", NAMES = Q.get("names") !== "0", MAX = parseInt(Q.get("max")) || 16;
+const byClock = () => { const d = new Date(), h = d.getHours() + d.getMinutes() / 60; return d.getMonth() === 9 ? "spooky" : h >= 8 && h < 17 ? "day" : h >= 17 && h < 20.5 || h >= 6 && h < 8 ? "eve" : "night"; };
+let theme = T[Q.get("t")] ? Q.get("t") : DEMO ? "day" : byClock(), wx = "", bg = null, props = [];
+const pal = () => theme !== "day" || !wx ? T[theme] : wx === "snow" ? SNOWY : GREY;
+const rndGen = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
+const rnd = (a, b) => a + Math.random() * (b - a);
+const HORIZON = 122, POND = { x: 108, y: 196, rx: 58, ry: 20 }, FIRE = { x: 322, y: 196 };
+const inPond = (x, y, m = 0) => ((x - POND.x) / (POND.rx + m)) ** 2 + ((y - POND.y) / (POND.ry + m)) ** 2 < 1;
+
+function px(c, col, x, y, w = 1, h = 1) { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), w, h); }
+function disc(c, col, cx, cy, r, ry = r) { c.fillStyle = col; for (let y = -ry; y <= ry; y++) { const w = Math.round(r * Math.sqrt(Math.max(0, 1 - (y / (ry + .3)) ** 2))); c.fillRect(Math.round(cx - w), Math.round(cy + y), w * 2 + 1, 1); } }
+function sheet(w, h, f) { const o = document.createElement("canvas"); o.width = w; o.height = h; f(o.getContext("2d")); return o; }
+
+function tree(t, seed, spooky) {
+  return sheet(70, 96, c => { const r = rndGen(seed);
+    px(c, t.trunk, 31, 52, 8, 42); px(c, "rgba(0,0,0,.22)", 36, 52, 3, 42); px(c, t.trunk, 28, 90, 14, 4);
+    if (spooky) { for (const [x, y, w, h] of [[20,50,13,4],[16,38,5,14],[38,44,14,4],[50,30,4,16],[31,22,5,32],[24,26,8,3],[36,18,9,3],[44,10,3,10],[10,34,7,3]]) px(c, t.trunk, x, y, w, h);
+      for (let i = 0; i < 16; i++) px(c, t.leaf[i % 3], 10 + r() * 46, 10 + r() * 36, 3, 2); return; }
+    const bl = [[35,34,24],[20,42,16],[50,42,16],[35,18,16]]; bl.forEach(b => disc(c, t.leaf[0], b[0], b[1] + 3, b[2])); bl.forEach(b => disc(c, t.leaf[1], b[0] - 1, b[1] - 1, b[2] - 3)); bl.forEach(b => disc(c, t.leaf[2], b[0] - 5, b[1] - 6, Math.round(b[2] * .5)));
+    for (let i = 0; i < 46; i++) { const b = bl[i % 4], a = r() * 6.3, d = r() * b[2] * .8; px(c, t.leaf[(r() * 3) | 0], b[0] + Math.cos(a) * d, b[1] + Math.sin(a) * d, 3, 2); } }); }
+function pumpkin(lit) { return sheet(22, 19, c => { disc(c, "#a8461a", 11, 11, 10, 7); disc(c, "#e0741f", 10, 10, 9, 6); disc(c, "#f5963a", 7, 8, 3, 4); px(c, "#b85a1c", 11, 5, 1, 12); px(c, "#4d6b34", 10, 1, 3, 4); px(c, "#4d6b34", 13, 1, 2, 1);
+    if (lit) { const y = "#ffe98a"; px(c, y, 5, 8, 4, 2); px(c, y, 6, 7, 2, 1); px(c, y, 13, 8, 4, 2); px(c, y, 14, 7, 2, 1); px(c, y, 5, 13, 12, 2); px(c, "#a8461a", 8, 13, 1, 1); px(c, "#a8461a", 13, 14, 1, 1); } }); }
+function bush(t, s) { return sheet(34, 22, c => { disc(c, t.leaf[0], 17, 14, 15, 7); disc(c, t.leaf[1], 12, 11, 9, 6); disc(c, t.leaf[1], 23, 12, 8, 6); disc(c, t.leaf[2], 11, 9, 5, 3); const r = rndGen(s); for (let i = 0; i < 5; i++) px(c, t.spooky ? "#b48cff" : "#ff7a9c", 6 + r() * 22, 7 + r() * 10, 2, 2); }); }
+
+function build() {
+  const t = pal(), r = rndGen(77);
+  bg = sheet(W, H, c => {
+    t.sky.forEach((col, i) => { const y0 = i * 32; px(c, col, 0, y0, W, 40); if (i) for (let x = 0; x < W; x += 2) { px(c, t.sky[i - 1], x, y0, 1, 1); px(c, t.sky[i - 1], x + 1, y0 + 2, 1, 1); } });
+    if (t.stars) for (let i = 0; i < 90; i++) px(c, r() < .2 ? "#fff" : "rgba(255,255,255,.55)", r() * W, r() * 95);
+    if (t.orb) { const [a, b, x, y, R] = t.orb; c.globalAlpha = .16; disc(c, a, x, y, R + 9); c.globalAlpha = .2; disc(c, a, x, y, R + 4); c.globalAlpha = 1; disc(c, a, x, y, R); if (t.stars) { disc(c, b, x - R * .3, y - R * .2, Math.round(R * .2)); disc(c, b, x + R * .35, y + R * .3, Math.round(R * .25)); disc(c, b, x + R * .2, y - R * .5, Math.round(R * .12)); } }
+    for (let x = 0; x < W; x++) { const y = 92 + Math.sin(x / 47) * 11 + Math.sin(x / 19 + 2) * 4; px(c, t.far, x, y, 1, 60); }
+    for (let x = 0; x < W; x++) { const y = 108 + Math.sin(x / 61 + 1) * 8 + Math.sin(x / 11) * 2 + (x % 7 < 3 ? -2 : 0); px(c, t.mid, x, y, 1, 50); }
+    for (let y = HORIZON; y < H; y++) { const k = (y - HORIZON) / (H - HORIZON) * 3.99, i = k | 0; px(c, t.g[i], 0, y, W, 1); if (k - i < .12 && i) for (let x = y % 2; x < W; x += 2) px(c, t.g[i - 1], x, y); }
+    for (let i = 0; i < 900; i++) { const x = r() * W, y = HORIZON + 3 + r() * (H - HORIZON - 4), q = t.g[(r() * 4) | 0]; px(c, q, x, y, 1, 2); px(c, q, x + 2, y + 1, 1, 2); }
+    for (let x = 0; x < W; x += 1) { const y = 236 + Math.sin(x / 50) * 9; c.globalAlpha = .28; px(c, t.spooky ? "#8a7a8c" : "#e3cf9a", x, y, 1, 10 + Math.sin(x / 9) * 1.5); c.globalAlpha = 1; }
+    if (wx === "snow" && !t.snowy) for (let i = 0; i < 700; i++) { c.globalAlpha = .35; px(c, "#dfe9f5", r() * W, HORIZON + r() * (H - HORIZON), 2 + r() * 6, 1); c.globalAlpha = 1; }
+    const fl = t.spooky ? ["#b48cff", "#e0741f", "#7a5aa8"] : ["#ff8fb4", "#fff2a8", "#ffffff", "#b79cff"];
+    for (let i = 0; i < (t.snowy ? 12 : 80); i++) { const x = r() * W, y = HORIZON + 8 + r() * 130; if (inPond(x, y, 5)) continue; const q = fl[(r() * fl.length) | 0]; px(c, t.leaf[1], x, y + 2, 1, 2); px(c, q, x - 1, y, 3, 1); px(c, q, x, y - 1, 1, 3); px(c, "#ffcf4a", x, y); }
+    disc(c, "rgba(0,0,0,.18)", POND.x, POND.y + 1, POND.rx + 4, POND.ry + 3); disc(c, t.spooky ? "#6a5f55" : "#d8c48c", POND.x, POND.y, POND.rx + 3, POND.ry + 2); disc(c, t.water[0], POND.x, POND.y, POND.rx, POND.ry);
+    for (const [lx, ly] of [[80, 204], [132, 189], [124, 206]]) { disc(c, t.leaf[1], lx, ly, 6, 2); px(c, t.water[0], lx + 2, ly - 1, 4, 1); px(c, t.spooky ? "#b48cff" : "#ff9ec2", lx - 2, ly - 3, 3, 2); }
+    for (let x = 178; x < 300; x += 17) { px(c, t.trunk, x, 124, 3, 14); px(c, "rgba(255,255,255,.12)", x, 124, 1, 14); } px(c, t.trunk, 174, 127, 126, 2); px(c, t.trunk, 174, 133, 126, 2);
+  });
+  props = [];
+  for (const [x, y, s] of [[30, 164, 3], [448, 170, 9], [404, 148, 21], [66, 146, 5], [468, 262, 14]]) props.push({ img: tree(t, s, t.spooky), x, y });
+  for (const [x, y, s] of [[196, 158, 4], [368, 244, 8], [26, 250, 6]]) props.push({ img: bush(t, s), x, y });
+  if (t.spooky) for (const [x, y, l] of [[214, 250, 1], [356, 168, 1], [286, 146, 0], [50, 262, 1], [420, 222, 1], [160, 154, 1]]) props.push({ img: pumpkin(l), x, y, lit: l });
+  document.querySelectorAll("#bar button").forEach(b => b.classList.toggle("on", b.dataset.t ? b.dataset.t === theme : b.dataset.w === wx));
+}
+
+// ---------- critters ----------
+const imgs = {}; for (const k in SPR) { imgs[k] = new Image(); imgs[k].src = SPR[k]; }
+const CROP = { gremlin: .375 }, CROP_R = { gremlin: 2 / 64 }, CUT = { gremlin: 3 / 64 };      // the part of the picture that is scenery: left (wall), right (the next picture starts with the wall) and bottom (ground line)
+const LEFT = new Set(["gremlin", "guinea_pig", "duck", "ladybug", "snail", "caterpillar", "seahorse", "heron", "sea_serpent", "star_whale"]);   // drawn looking left
+const free = (x, y) => !inPond(x, y, 12) && Math.hypot(x - FIRE.x, (y - FIRE.y) * 2) > 24;
+const crew = [];
+// a free place that isn't next to someone else (or where someone is heading)
+const spot = me => { let best = null, bd = -1; for (let i = 0; i < 40; i++) { const x = rnd(40, 440), y = rnd(160, 256); if (!free(x, y)) continue;
+  const d = Math.min(999, Math.hypot(x - FIRE.x - 40, (y - FIRE.y - 8) * 1.6), ...crew.filter(o => o !== me).flatMap(o => [Math.hypot(x - o.x, (y - o.y) * 1.6), Math.hypot(x - o.tx, (y - o.ty) * 1.6)])); if (d > 66) return [x, y]; if (d > bd) { bd = d; best = [x, y]; } } return best; };
+function join(user, sp, el, mods) {
+  if (!imgs[sp]) { imgs[sp] = new Image(); imgs[sp].src = `sprites/${encodeURIComponent(sp)}.png`; }
+  const look = { sp, v: el || "normal", mods: mods || "", sc: /tiny/.test(mods) ? .6 : /giant/.test(mods) ? 1.4 : 1 }, old = crew.find(c => c.user === user);
+  if (old) { old.seen = Date.now(); if (old.sp !== sp) { old.lazy = false; old.st = "idle"; old.t = 1; } Object.assign(old, look); return old; }
+  if (crew.length >= MAX) return;
+  const lazy = sp === "salamander" && !crew.some(c => c.lazy); let [x, y] = spot(); if (lazy) [x, y] = [FIRE.x + 40, FIRE.y + 8];      // the first salamander gets the place by the fire
+  const i = crew.length, c = { user, ...look, x, y, tx: x, ty: y, dir: i % 2 ? 1 : -1, st: lazy ? "nap" : i % 4 === 3 ? "sleep" : "idle", t: rnd(1, 7), ph: rnd(0, 8), lazy, seen: Date.now() };
+  crew.push(c); return c;
+}
+let hearts = [];
+function think(c, dt) {
+  if (c.lazy) return; c.t -= dt;
+  if (c.st === "walk") { const dx = c.tx - c.x, dy = c.ty - c.y, d = Math.hypot(dx, dy); if (d < 2 || c.t < 0) { c.st = "idle"; c.t = rnd(1.5, 5); return; }
+    const nx = c.x + dx / d * 17 * dt, ny = c.y + dy / d * 17 * dt; if (!free(nx, ny)) { c.st = "idle"; c.t = rnd(.3, 1); return; } c.x = nx; c.y = ny; if (Math.abs(dx) > 2) c.dir = dx > 0 ? 1 : -1; return; }
+  if (c.st === "play") { const o = c.pal; c.dir = o.x > c.x ? 1 : -1; if (Math.random() < dt * 1.2) hearts.push({ x: (c.x + o.x) / 2 + rnd(-8, 8), y: c.y - 30, t: 0 }); }
+  if (c.t > 0) return; c.pal = null;
+  if (c.st !== "walk" && crew.some(o => o !== c && Math.hypot(o.x - c.x, (o.y - c.y) * 1.6) < 30)) { c.st = "walk"; [c.tx, c.ty] = spot(c); c.t = rnd(5, 14); return; }   // too crowded here
+  const q = Math.random(), near = crew.find(o => o !== c && !o.lazy && o.st === "idle" && Math.hypot(o.x - c.x, o.y - c.y) < 75);
+  if (near && q < .45) { near.x += 0; c.st = near.st = "play"; c.pal = near; near.pal = c; c.t = near.t = rnd(4, 7);  }
+  else if (q < (theme === "night" ? .75 : .58)) { c.st = "sleep"; c.t = rnd(7, 14); }
+  else { c.st = "walk"; [c.tx, c.ty] = spot(c); c.t = rnd(5, 14); } }
+function drawCritter(c, now) {
+  const im = imgs[c.sp]; if (!im || !im.width) return; const fw = im.width / 8, fh = im.height / 12, k = c.sc * S, big = fw / 32;
+  const moving = c.st === "walk" || c.lazy, f = c.st === "sleep" ? 0 : ((now / (moving ? 220 : 340) + c.ph) | 0) % 8, crop = CROP[c.sp] || 0, vis = 1 - crop - (CROP_R[c.sp] || 0);
+  const hop = c.st === "play" ? Math.abs(Math.sin(now / 190 + c.ph)) * 9 : 0, w = 32 * k * 1.1, cut = CUT[c.sp] || 0, h = fh / fw * w * (1 - cut), sq = c.st === "sleep" ? .86 + Math.sin(now / 900 + c.ph) * .03 : 1;
+  const cx = c.x * S, by = c.y * S; X.fillStyle = "rgba(0,0,0,.25)"; X.beginPath(); X.ellipse(cx, by - 3, w * .34 * (1 - hop / 40), 8, 0, 0, 7); X.fill();
+  X.save(); X.translate(cx, by - hop * S); X.scale(c.dir * (LEFT.has(c.sp) ? -1 : 1), sq); const g = GLOW[c.v]; if (g) { X.shadowColor = g; X.shadowBlur = 20; }
+  X.drawImage(im, f * fw + crop * fw + .01, ROWS.indexOf(c.v) * fh + .01, fw * vis - .02, fh * (1 - cut) - .02, -w * vis / 2, -h, w * vis, h); X.restore();
+  if (NAMES) { X.font = "700 19px 'Segoe UI',sans-serif"; X.textAlign = "center"; const ty = by - h * sq - hop * S - 12, tw = X.measureText(c.user).width + 18; X.fillStyle = "rgba(30,24,52,.72)"; X.beginPath(); X.roundRect(cx - tw / 2, ty - 18, tw, 25, 9); X.fill(); X.fillStyle = "#fff"; X.fillText(c.user, cx, ty); }
+  if (c.st === "sleep") for (let i = 0; i < 3; i++) { const p = (now / 2600 + i / 3 + c.ph) % 1; X.globalAlpha = Math.sin(p * 3.14); X.fillStyle = "#fff"; X.font = `800 ${16 + p * 16}px 'Segoe UI'`; X.fillText("z", cx + c.dir * w * .3 + p * 26, by - h * .75 - p * 46); X.globalAlpha = 1; } }
+function light(x, y, r, col, a) { const g = X.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col); g.addColorStop(1, "rgba(0,0,0,0)"); X.globalAlpha = a; X.globalCompositeOperation = "lighter"; X.fillStyle = g; X.fillRect(x - r, y - r, r * 2, r * 2); X.globalAlpha = 1; X.globalCompositeOperation = "source-over"; }
+const R = (col, x, y, w, h) => { X.fillStyle = col; X.fillRect(Math.round(x) * S, Math.round(y) * S, w * S, h * S); };
+
+// ---------- weather: every drop / flake has its own place, speed and size, and comes back somewhere else ----------
+let drops = [], splashes = [], flash = 0, nextFlash = 4;
+function newDrop(anywhere) {
+  const z = Math.random() ** 1.6;                                    // 0 = far away (small, slow, pale), 1 = close
+  if (wx === "snow") return { z, x: rnd(-40, W + 40), y: anywhere ? rnd(-10, H) : rnd(-30, -2), v: 11 + z * 22 + rnd(0, 8), s: z > .75 ? 2 : 1, ph: rnd(0, 7), sw: rnd(4, 13), end: rnd(HORIZON, H + 5) };
+  return { z, x: rnd(-10, W + 70), y: anywhere ? rnd(-20, H) : rnd(-90, -4), v: 190 + z * 190 + rnd(-25, 25), l: 3 + z * 8 + rnd(0, 3), end: rnd(HORIZON + 4 + z * 60, H + 6) };
+}
+function drawWeather(dt) {
+  if (!wx) { drops = []; splashes = []; return; }
+  const want = wx === "snow" ? 190 : wx === "thunder" ? 330 : 210, wind = wx === "thunder" ? -.3 : -.13;
+  if (drops.kind !== wx) { drops = []; drops.kind = wx; splashes = []; }
+  while (drops.length < want) drops.push(newDrop(true));
+  if (theme !== "day") { X.globalAlpha = .16; X.fillStyle = "#2c3a5e"; X.fillRect(0, 0, 1920, 1080); }
+  for (let i = 0; i < drops.length; i++) {
+    const d = drops[i]; d.y += d.v * dt;
+    if (wx === "snow") {
+      d.ph += dt * 1.1; const x = d.x + Math.sin(d.ph) * d.sw; X.globalAlpha = .45 + d.z * .5; X.fillStyle = "#fff"; X.fillRect(x * S, d.y * S, d.s * S, d.s * S);
+      if (d.y > d.end) drops[i] = newDrop(false);
+      continue;
+    }
+    d.x += d.v * wind * dt;
+    X.globalAlpha = .16 + d.z * .4; X.strokeStyle = "#d3e8f7"; X.lineWidth = 1.5 + d.z * 2; X.beginPath(); X.moveTo(d.x * S, d.y * S); X.lineTo((d.x - d.l * wind) * S, (d.y - d.l) * S); X.stroke();
+    if (d.y > d.end) { if (Math.random() < .45) splashes.push({ x: d.x, y: d.end, t: 0, p: inPond(d.x, d.end, -3) }); drops[i] = newDrop(false); }
+  }
+  splashes = splashes.filter(q => (q.t += dt) < (q.p ? .7 : .28));
+  for (const q of splashes) {
+    if (q.p) { X.globalAlpha = .55 * (1 - q.t / .7); X.strokeStyle = "#e4f3fc"; X.lineWidth = 2.5; X.beginPath(); X.ellipse(q.x * S, q.y * S, 5 + q.t * 34, 2 + q.t * 12, 0, 0, 7); X.stroke(); }      // rings on the pond
+    else { X.globalAlpha = .6 * (1 - q.t / .28); X.fillStyle = "#e4f3fc"; const k = q.t / .28; X.fillRect((q.x - 1 - k * 3) * S, (q.y - Math.sin(k * 3.1) * 2.5) * S, 3, 3); X.fillRect((q.x + 1 + k * 3) * S, (q.y - Math.sin(k * 3.1) * 2.5) * S, 3, 3); }
+  }
+  if (wx === "thunder") {                                              // now and then a soft flash of light far away
+    if ((nextFlash -= dt) < 0) { flash = 1; nextFlash = rnd(7, 18); }
+    if (flash > 0) { X.globalAlpha = flash * .22; X.fillStyle = "#e6ecff"; X.fillRect(0, 0, 1920, 1080); flash -= dt * 1.6; }
+  }
+  X.globalAlpha = 1;
+}
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(.1, (now - last) / 1000), t = pal(); last = now; X.imageSmoothingEnabled = false; X.drawImage(bg, 0, 0, 1920, 1080);
+  if (!t.stars || t.clouds) for (let i = 0; i < (wx ? 8 : 4); i++) { const x = ((now / (90 + i * 22) + i * 137) % 580) - 70, y = 16 + (i * 29) % 52; const q = t.clouds || (theme === "eve" ? "#f3b3a0" : "#ffffff"); X.globalAlpha = .85; R(q, x, y + 4, 46, 7); R(q, x + 8, y, 24, 6); R(q, x + 18, y - 4, 12, 5); X.globalAlpha = 1; }
+  if (t.spooky) for (let i = 0; i < 6; i++) { const x = ((now / (26 + i * 5) + i * 97) % 540) - 30, y = 36 + i * 9 + Math.sin(now / 400 + i) * 6, u = Math.sin(now / 90 + i) > 0 ? -2 : 1; R("#0d0716", x, y, 3, 3); R("#0d0716", x - 4, y + u, 4, 2); R("#0d0716", x + 3, y + u, 4, 2); }
+  for (let i = 0; i < 9; i++) { const y = POND.y - 15 + i * 4, w = POND.rx * Math.sqrt(Math.max(0, 1 - ((y - POND.y) / POND.ry) ** 2)) - 14, x = POND.x + Math.sin(now / 1300 + i * 2) * w * .6; if (w > 4) { X.globalAlpha = .7; R(t.water[1], x - 5, y, 10, 1); X.globalAlpha = 1; } }
+  crew.forEach(c => think(c, dt));
+  const list = [...props.map(p => ({ y: p.y, d: () => { X.drawImage(p.img, (p.x - p.img.width / 2) * S, (p.y - p.img.height) * S, p.img.width * S, p.img.height * S); } })), ...crew.map(c => ({ y: c.y, d: () => drawCritter(c, now) })),
+    { y: FIRE.y, d: () => { R("#6f6a78", FIRE.x - 11, FIRE.y - 2, 22, 4); R("#8d8896", FIRE.x - 10, FIRE.y - 3, 4, 3); R("#8d8896", FIRE.x + 5, FIRE.y - 3, 4, 3); R("#5a3a28", FIRE.x - 7, FIRE.y - 5, 14, 3); if (t.fire) for (let i = 0; i < 7; i++) { const h = 6 + Math.abs(Math.sin(now / 130 + i * 1.7)) * (9 - Math.abs(i - 3) * 2); R(t.spooky ? "#7be04a" : "#f2642e", FIRE.x - 6 + i * 2, FIRE.y - 4 - h, 2, h); R(t.spooky ? "#d8ff9a" : "#ffd25a", FIRE.x - 4 + i * 1.2, FIRE.y - 4 - h * .55, 1, h * .5); } } }].sort((a, b) => a.y - b.y);
+  list.forEach(o => o.d());
+  if (t.tint) { X.globalAlpha = t.tint[1]; X.fillStyle = t.tint[0]; X.fillRect(0, 0, 1920, 1080); X.globalAlpha = 1; }
+  if (t.fire) light(FIRE.x * S, (FIRE.y - 8) * S, 330 + Math.sin(now / 110) * 14, t.spooky ? "#5fbf3a" : "#ff8a3a", .42);
+  props.filter(p => p.lit).forEach((p, i) => light(p.x * S, (p.y - 8) * S, 110 + Math.sin(now / 140 + i) * 9, "#ff9a2e", .5));
+  for (let i = 0; i < (t.flies || 0); i++) { const x = (W / 2 + Math.sin(now / 5200 + i * 2.4) * 210 + Math.sin(now / 1700 + i) * 18) * S, y = (190 + Math.sin(now / 3900 + i * 1.7) * 55) * S, a = .5 + .5 * Math.sin(now / 520 + i * 2); light(x, y, 34, t.spooky ? "#b48cff" : "#e9ff8a", a * .8); X.globalAlpha = a; X.fillStyle = t.spooky ? "#e0c8ff" : "#faffc8"; X.fillRect(x - 3, y - 3, 6, 6); X.globalAlpha = 1; }
+  if (theme === "day" && !wx) for (let i = 0; i < 4; i++) { const x = W / 2 + Math.sin(now / 4300 + i * 2) * 190, y = 180 + Math.sin(now / 2100 + i * 3) * 40, f = Math.sin(now / 80 + i) > 0, q = ["#ff9ad0", "#ffe27a", "#9fdcff", "#fff"][i]; R(q, x - (f ? 3 : 1), y, f ? 3 : 1, 3); R(q, x + 1, y, f ? 3 : 1, 3); R("#3a2a3a", x, y, 1, 3); }
+  drawWeather(dt);
+  if (t.spooky) for (let i = 0; i < 7; i++) { X.globalAlpha = .07; X.fillStyle = "#d8c8f0"; X.beginPath(); X.ellipse(((now / (40 + i * 9) + i * 330) % 2500) - 300, 620 + i * 66, 330, 34, 0, 0, 7); X.fill(); X.globalAlpha = 1; }
+  hearts = hearts.filter(h => (h.t += dt) < 1.6); X.textAlign = "center"; for (const h of hearts) { X.globalAlpha = 1 - h.t / 1.6; const x = h.x, y = h.y - h.t * 12, q = "#ff6f91"; R(q, x - 3, y, 3, 2); R(q, x + 1, y, 3, 2); R(q, x - 3, y + 2, 7, 1); R(q, x - 2, y + 3, 5, 1); R(q, x - 1, y + 4, 3, 1); R(q, x, y + 5, 1, 1); X.globalAlpha = 1; }
+  requestAnimationFrame(frame); }
+if (DEMO) {
+  (CREW.length ? CREW : [["Elundef", "salamander", "water"], ["majus_nuss", "hamster", "light"], ["m4rlonvb", "crystal_golem", "water"], ["huyderhuy", "dragon", ""], ["emibks", "gremlin", ""], ["lonosgames", "duck", "ice"], ["Kevin", "snail", "nature", "tiny"], ["Mia", "fox", "shiny"]]).forEach(c => join(...c));
+  document.getElementById("bar").innerHTML = Object.entries(T).map(([k, t]) => `<button data-t="${k}">${t.name}</button>`).join("") + `<span style="width:14px"></span>` +
+    [["", "✖️ No weather"], ["rain", "🌧️ Rain"], ["snow", "🌨️ Snow"], ["thunder", "⛈️ Thunder"]].map(([k, n]) => `<button data-w="${k}">${n}</button>`).join("");
+  document.getElementById("bar").onclick = e => { const b = e.target.closest("button"); if (b) { if (b.dataset.t) theme = b.dataset.t; else wx = b.dataset.w; build(); } };
+} else {
+  let wxUntil = 0;
+  const setWx = w => { const k = w ? w.kind : ""; wxUntil = w ? Date.now() + w.secs * 1000 : 0; if (k !== wx) { wx = k; build(); } };
+  const who = d => d && d.user && d.species && join(d.user, d.species, d.element || (d.shiny ? "shiny" : ""), d.mods);
+  const handle = d => {
+    if (d.critters === "parade") { (d.list || []).forEach(who); setWx(d.weather); }
+    else if (d.critters === "weather") setWx(d.info);
+    else if (d.critters === "walker") who(d.walker);
+    else if (d.critters === "buddy") who(d);
+  };
+  const connect = () => {
+    const ws = new WebSocket("ws://" + (Q.get("ws") || "127.0.0.1:8080") + "/");
+    ws.onopen = () => ws.send(JSON.stringify({ request: "Subscribe", id: "critters-meadow", events: { General: ["Custom"] } }));
+    ws.onmessage = m => { let d; try { d = JSON.parse(m.data); } catch { return; } d = d && d.data && d.data.critters ? d.data : d; if (d && d.critters) handle(d); };
+    ws.onclose = () => setTimeout(connect, 3000);
+  };
+  connect(); window.critterMeadow = handle;
+  setInterval(() => {                                                   // left chat 6 minutes ago, weather over, time of day
+    for (let i = crew.length - 1; i >= 0; i--) if (Date.now() - crew[i].seen > 360000) { crew.forEach(o => { if (o.pal === crew[i]) { o.pal = null; o.st = "idle"; } }); crew.splice(i, 1); }
+    if (wx && Date.now() > wxUntil) setWx(null);
+    if (!T[Q.get("t")] && byClock() !== theme) { theme = byClock(); build(); }
+  }, 5000);
+}
+build(); requestAnimationFrame(frame);
+</script></body></html>

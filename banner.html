@@ -58,6 +58,7 @@ const TXT = {
   en: { play: ["🐾 Critters", "type <span class='cmd'>!explore</span> to find critters"],
         hab: (h, s) => [h, s ? `new habitat in ${s}` : "current habitat"],
         swarm: (c, s) => [`🌀 ${c} swarm!`, `<span class='cmd'>!explore</span> now · ${s} left`],
+        weather: (k, s) => [{ rain: "🌧️ It's raining!", snow: "🌨️ It's snowing!", thunder: "⛈️ Thunderstorm!" }[k], `more ${{ rain: "💧 Water", snow: "❄️ Ice", thunder: "⚡ Storm" }[k]} critters · ${s} left`],
         site: ["📖 Your Critterdex", `<span class='url'>${SITE}</span>`],
         shop: ["🍓 Critters shop", "<span class='straw'>strawberries</span> → lures, bait, Shiny Charm…"],
         tv: ["👀 See the critters in chat", "get the free <b>7TV</b> extension · 7tv.app"],
@@ -66,6 +67,7 @@ const TXT = {
   de: { play: ["🐾 Critters", "tippe <span class='cmd'>!explore</span> und finde Critter"],
         hab: (h, s) => [h, s ? `neuer Lebensraum in ${s}` : "aktueller Lebensraum"],
         swarm: (c, s) => [`🌀 ${c}-Schwarm!`, `jetzt <span class='cmd'>!explore</span> · noch ${s}`],
+        weather: (k, s) => [{ rain: "🌧️ Es regnet!", snow: "🌨️ Es schneit!", thunder: "⛈️ Gewitter!" }[k], `mehr ${{ rain: "💧 Wasser", snow: "❄️ Eis", thunder: "⚡ Sturm" }[k]}-Critter · noch ${s}`],
         site: ["📖 Dein Critterdex", `<span class='url'>${SITE}</span>`],
         shop: ["🍓 Critters-Shop", "<span class='straw'>Erdbeeren</span> → Köder, Lockfutter, Glücksbringer…"],
         tv: ["👀 Critter-Emotes im Chat", "mit der kostenlosen <b>7TV</b>-Erweiterung · 7tv.app"],
@@ -113,28 +115,31 @@ function render(pair) {
 // ---------- timers: habitat change (45 min) and swarm (15 min) ----------
 // The timer rotates with the other lines; for the last 2 minutes and while a swarm runs it stays on screen.
 const HAB_SECS = 45 * 60, SWARM_SECS = 15 * 60, PIN = Q.get("pin") !== "0";
-let swarm = null, timerKind = "";          // swarm: { en, de, until }
+let swarm = null, timerKind = "", weather = null, wxTurn = false;          // swarm: { en, de, until }, weather: { kind, until }
+const WX_SECS = 20 * 60, wxLeft = () => weather ? Math.max(0, Math.round((weather.until - Date.now()) / 1000)) : 0;
+const leftOf = k => k === "swarm" ? swarmLeft() : k === "weather" ? wxLeft() : habLeft(), fullOf = k => k === "swarm" ? SWARM_SECS : k === "weather" ? WX_SECS : HAB_SECS;
 const habLeft = () => habitat && habitat.until ? Math.max(0, Math.round((habitat.until - Date.now()) / 1000)) : 0;
 const swarmLeft = () => swarm ? Math.max(0, Math.round((swarm.until - Date.now()) / 1000)) : 0;
 const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 const pinned = () => !PIN ? "" : swarmLeft() ? "swarm" : habLeft() && habLeft() <= 120 ? "hab" : "";
 function timerLine(k) {
-  const L = TXT[lang()], s = k === "swarm" ? swarmLeft() : habLeft(), c = `<span class="clk">${clock(s)}</span>`;
-  const [a, b] = k === "swarm" ? L.swarm(esc(swarm[lang()] || swarm.en), c) : s ? L.hab(`${habitat.icon} ${esc(habitat[lang()] || habitat.en)}`, c) : L.hab(`${habitat.icon} ${esc(habitat[lang()] || habitat.en)}`, 0);
-  return [a, b, s ? `<div class="tbar${k === "swarm" ? " sw" : s <= 120 ? " soon" : ""}"><i style="width:${Math.min(100, s / (k === "swarm" ? SWARM_SECS : HAB_SECS) * 100)}%"></i></div>` : ""];
+  const L = TXT[lang()], s = leftOf(k), c = `<span class="clk">${clock(s)}</span>`;
+  const [a, b] = k === "weather" ? L.weather(weather.kind, c) : k === "swarm" ? L.swarm(esc(swarm[lang()] || swarm.en), c) : s ? L.hab(`${habitat.icon} ${esc(habitat[lang()] || habitat.en)}`, c) : L.hab(`${habitat.icon} ${esc(habitat[lang()] || habitat.en)}`, 0);
+  return [a, b, s ? `<div class="tbar${k === "swarm" ? " sw" : k === "hab" && s <= 120 ? " soon" : ""}"><i style="width:${Math.min(100, s / fullOf(k) * 100)}%"></i></div>` : ""];
 }
 setInterval(() => {                          // tick the clock of the line on screen
   const el = text.querySelector(".line.in"), k = timerKind;
   if (el && k && el.querySelector(".clk")) {
-    const s = k === "swarm" ? swarmLeft() : habLeft(), bar = el.querySelector(".tbar");
+    const s = leftOf(k), bar = el.querySelector(".tbar");
     el.querySelector(".clk").textContent = clock(s);
-    if (bar) { bar.firstChild.style.width = Math.min(100, s / (k === "swarm" ? SWARM_SECS : HAB_SECS) * 100) + "%"; if (k === "hab") bar.classList.toggle("soon", s <= 120); }
+    if (bar) { bar.firstChild.style.width = Math.min(100, s / fullOf(k) * 100) + "%"; if (k === "hab") bar.classList.toggle("soon", s <= 120); }
   }
 }, 1000);
 function nextLine() {
   if (special.length) { timerKind = ""; render(special.shift()); return; }
   const pin = pinned();
   if (pin) { if (timerKind !== pin || !text.querySelector(".line.in .clk")) { timerKind = pin; render(timerLine(pin)); } return; }
+  if (wxLeft() && (wxTurn = !wxTurn)) { timerKind = "weather"; render(timerLine("weather")); return; }      // every second line while the weather lasts
   timerKind = "";
   const L = TXT[lang()];
   let k = order[step++ % order.length];
@@ -153,6 +158,10 @@ function handle(d) {
   if (d.critters === "parade") {
     if (d.habitat) habitat = { icon: d.icon, en: d.en, de: d.de, until: Date.now() + (d.secs != null ? d.secs : d.left * 60) * 1000 };
     if (d.secs != null) swarm = d.swarm ? { en: d.swarm.en, de: d.swarm.de, until: Date.now() + d.swarm.secs * 1000 } : null;
+    if (d.secs != null) weather = d.weather ? { kind: d.weather.kind, until: Date.now() + d.weather.secs * 1000 } : null;
+  } else if (d.critters === "weather" && d.info) {
+    weather = { kind: d.info.kind, until: Date.now() + d.info.secs * 1000 }; wxTurn = false;
+    flash(); nextLine();
   } else if (d.critters === "swarm" && d.info) {
     swarm = { en: d.info.en, de: d.info.de, until: Date.now() + d.info.secs * 1000 };
     flash(); nextLine();

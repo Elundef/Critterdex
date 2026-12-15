@@ -213,12 +213,15 @@ function header() {
   document.querySelector('[data-nav][href="#db"]').textContent = "🔎 " + L("Database", "Datenbank");
   const habNav = document.querySelector('[data-nav][href="#habitats"]');
   if (habNav) habNav.textContent = "🗺️ " + L("Habitats", "Lebensräume");
+  const recNav = document.querySelector('[data-nav][href="#recap"]');
+  if (recNav) recNav.textContent = "📅 Streams";
   const howNav = document.querySelector('[data-nav][href="#howto"]');
   if (howNav) howNav.textContent = "❓ " + L("How to play", "So geht's");
   const h = META.habitats[DATA.habitat];
-  const sw = swarmNow(), vi = visitorNow();
+  const sw = swarmNow(), vi = visitorNow(), wx = weatherNow();
   $("#habitat").innerHTML = (h ? `<a href="#habitats">${t("now")} <b>${h.icon} ${esc(nm(h))}</b> <span class="habcd"></span></a>` : "")
     + (vi ? ` <a href="#habitats" class="swarmtag visittag" title="${esc(L("A legendary from another habitat is visiting: a legendary find can be it or the local one (50/50, same total odds), with this habitat's element chances", "Ein Legendärer aus einem anderen Lebensraum ist zu Besuch: ein legendärer Fund kann er oder der heimische sein (50/50, gleiche Gesamtchance), mit den Element-Chancen von hier"))}">👣 <b>${esc(nm(SPECIES[vi.species].name))}</b></a>` : "")
+    + (wx ? ` <a href="#habitats" class="swarmtag wxtag" title="${esc(L("Weather: for 20 minutes this element shows up much more often", "Wetter: 20 Minuten lang taucht dieses Element viel öfter auf"))}">${WEATHER[wx.kind][0]} <b>${esc(L(WEATHER[wx.kind][2], WEATHER[wx.kind][3]))}</b> ${META.elements[WEATHER[wx.kind][1]].icon}+</a>` : "")
     + (sw ? ` <a href="#habitats" class="swarmtag" title="${esc(L("Critter Swarm: every !explore has a 50% chance of a bonus critter", "Critter-Schwarm: jedes !explore hat 50 % Chance auf einen Bonus-Critter"))}">🌀 <b>${esc(nm(SPECIES[sw.species].name))}</b> ${esc(L("swarm", "Schwarm"))}</a>` : "");
   $("#updated").textContent = DATA.updated ? t("updated", new Date(DATA.updated).toLocaleString(LANG)) : "";
   habCountdown();
@@ -292,7 +295,7 @@ let POLL_LAST = "", API_NEXT = 20000;
 function applyData(d) {
   if (!d || !d.updated || (POLL_LAST && d.updated <= POLL_LAST)) return;
   POLL_LAST = d.updated;
-  Object.assign(DATA, { habitat: d.habitat, habitatSince: d.habitatSince, swarm: d.swarm, visitor: d.visitor });   // keeps the countdown right
+  Object.assign(DATA, { habitat: d.habitat, habitatSince: d.habitatSince, swarm: d.swarm, visitor: d.visitor, weather: d.weather });   // keeps the countdown right
   (d.players || []).forEach(n => {                          // cooldown bar: newest cooldown + last find
     const p = DATA.players.find(x => x.name === n.name); if (!p) return;
     p.cd = n.cd; p.lastSeen = (n.critters || []).filter(a => a[4] === n.name).reduce((m, a) => a[5] > m ? a[5] : m, "");
@@ -369,9 +372,9 @@ function route() {
   }
   closePop();
   if (location.hash === "#odds") history.replaceState(null, "", "#habitats");
-  const tab = ["#stats", "#perks", "#duels", "#rare", "#habitats", "#howto", "#db"].includes(location.hash) ? location.hash : m ? "-" : "#";
+  const tab = ["#stats", "#perks", "#duels", "#rare", "#habitats", "#howto", "#db", "#recap"].includes(location.hash) ? location.hash : /^#recap=/.test(location.hash) ? "#recap" : m ? "-" : "#";
   if (m) showPlayer(decodeURIComponent(m[1])); else if (tab === "#stats") showStats(); else if (tab === "#perks") showPerks();
-  else if (tab === "#duels") showDuels(); else if (tab === "#rare") showRare(); else if (tab === "#habitats") showHabitats(); else if (tab === "#howto") showHowto(); else if (tab === "#db") showDb(); else showHome();
+  else if (tab === "#duels") showDuels(); else if (tab === "#rare") showRare(); else if (tab === "#habitats") showHabitats(); else if (tab === "#howto") showHowto(); else if (tab === "#db") showDb(); else if (tab === "#recap") showRecap(); else showHome();
   document.querySelectorAll("[data-nav]").forEach(a => a.classList.toggle("on", a.getAttribute("href") === tab));
   window.scrollTo(0, 0);
 }
@@ -380,6 +383,7 @@ function route() {
 const CMD_GROUPS = [
   ["🧭", "Explore & collect", "Erkunden & sammeln", [
     ["!explore", "find critters in the current habitat (every 5 minutes, short: !e)", "Critter im aktuellen Lebensraum finden (alle 5 Minuten, kurz: !e)"],
+    ["!recap", "the stream so far, in one message (posted by itself at the end)", "der Stream bis jetzt in einer Nachricht (kommt am Ende von allein)"],
     ["!habitat", "where we are now and when it changes", "wo wir gerade sind und wann es wechselt"],
     ["!critterdex", "your collection in chat (!critterdex @name for someone else's)", "deine Sammlung im Chat (!critterdex @name für die von jemand anderem)"],
     ["!critters 2", "list your critters (page 2, 3 …)", "deine Critter auflisten (Seite 2, 3 …)"],
@@ -453,6 +457,7 @@ function showHowto() {
       <li>🎁 ${L("Every element gives its buddy a perk, legendaries a special one.", "Jedes Element gibt seinem Buddy einen Bonus, Legendäre einen besonderen.")} <a href="#perks">${L("Perks →", "Boni →")}</a></li>
       <li>👀 ${L("Lurker's Dust: once you've played, you get +5 Stardust every 10 minutes you're in chat while live, even without typing. The skill makes it 10.", "Zuschauerstaub: Wenn du schon gespielt hast, bekommst du +5 Sternenstaub alle 10 Minuten im Chat während des Streams, auch ohne zu schreiben. Der Skill macht 10 daraus.")}</li>
       <li>🌀 ${L("Critter Swarm: now and then (and on every raid) one critter swarms for 15 minutes. Every !explore then has a 50% chance of a bonus one, on top of your normal find.", "Critter-Schwarm: ab und zu (und bei jedem Raid) schwärmt ein Critter 15 Minuten lang. Jedes !explore hat dann 50 % Chance auf einen Bonus-Critter, zusätzlich zum normalen Fund.")}</li>
+      <li>🌦️ ${L("Weather: sometimes it rains 🌧️, snows 🌨️ or storms ⛈️ for 20 minutes. Water, ice or storm critters then show up much more often.", "Wetter: manchmal regnet 🌧️, schneit 🌨️ oder gewittert ⛈️ es 20 Minuten lang. Dann tauchen Wasser-, Eis- oder Sturm-Critter viel öfter auf.")}</li>
       <li>🎅 ${L("Christmas: from 1 to 31 December, 1 in 16 critters you find wears a Santa hat. 1 in 64 gets a rare blue, pink or cyan hat instead.", "Weihnachten: vom 1. bis 31. Dezember trägt 1 von 16 gefundenen Crittern eine Weihnachtsmütze. 1 von 64 bekommt stattdessen eine seltene blaue, pinke oder türkise Mütze.")}</li>
       <li>❓ ${L("And sometimes… a critter just looks different. Nobody knows how often. Some say there is something very, very special out there.", "Und manchmal… sieht ein Critter einfach anders aus. Niemand weiß, wie oft. Manche sagen, da draußen gibt es etwas ganz, ganz Besonderes.")}</li>
     </ul></div>`;
@@ -720,10 +725,16 @@ function openUnknownPop(btn, s) {
   el.querySelector(".pop-x").onclick = closePop;
 }
 
-function elOdds(h, fresh) {                             // element chances per critter (RollElement, no bonuses)
+// 🌦️ weather: 20 minutes in which one element gets extra weight (the bot's WEATHER_WEIGHT and Weathers: change both together)
+const WEATHER = { rain: ["🌧️", "water", "Rain", "Regen"], snow: ["🌨️", "ice", "Snow", "Schnee"], thunder: ["⛈️", "storm", "Thunderstorm", "Gewitter"] }, WEATHER_WEIGHT = 4;
+function weatherNow() {
+  const w = DATA && DATA.weather;
+  return w && WEATHER[w.kind] && new Date(w.until) > new Date() ? w : null;
+}
+function elOdds(h, fresh, wx) {                             // element chances per critter (RollElement, no bonuses)
   const v = META.habitats[h] || {}, boost = v.boost, sf = h === "starfall_peak";
   const none = fresh ? 55 : 70, rare = sf ? 15 : 5, out = { "": none / 100 };
-  const add = (pool, P) => { const w = pool.map(e => e === boost ? (sf ? 6 : 4) : 1), W = w.reduce((a, b) => a + b, 0); pool.forEach((e, i) => out[e] = P * w[i] / W); };
+  const add = (pool, P) => { const w = pool.map(e => (e === boost ? (sf ? 6 : 4) : 1) + (WEATHER[wx] && WEATHER[wx][1] === e ? WEATHER_WEIGHT : 0)), W = w.reduce((a, b) => a + b, 0); pool.forEach((e, i) => out[e] = P * w[i] / W); };
   add(["fire", "water", "nature", "flower", "ice", "storm", "crystal"], (100 - none - rare) / 100);
   add(sf ? ["cosmic", "light", "shadow"] : ["light", "shadow"], rare / 100);
   return out;
@@ -802,7 +813,7 @@ function saveGif(bytes, c, ext = "gif") {
 }
 // GIF with the website's effects drawn in: element glow + particles, shiny twinkles, hat, and the special looks.
 // Glow and ghost need soft edges, so this one has the site's dark background.
-async function downloadGifFx(s, c, apng = false) {
+async function downloadGifFx(s, c, apng = false, still = false) {        // still: only the first frame, returned as a canvas (critter cards)
   const img = await loadImg(`sprites/${s}.png`);
   const variant = variantOf(c), fs = img.width / 8, row = Math.max(0, (META.sprite_rows || []).indexOf(variant));
   let hat = null;
@@ -912,6 +923,7 @@ async function downloadGifFx(s, c, apng = false) {
     }
     ctx.save(); ctx.globalAlpha = alpha; ctx.drawImage(layer, 0, 0); ctx.restore();
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; ctx.filter = "none";
+    if (still) { probe.remove(); return cv; }
     frames.push(ctx.getImageData(0, 0, W, H).data);
   }
   probe.remove();
@@ -1278,13 +1290,14 @@ function critterOdds(c) {
   if (!IDX) buildIdx();
   const sp = SPECIES[c.species];
   const pSp = habOdds(c.habitat)[c.species] || (sp.rarity === "legendary" ? 1 / 128 : (IDX.freq[c.habitat + "|" + c.species] || 1) / (IDX.habTot[c.habitat] || 1));
-  const pEl = elOdds(c.habitat)[c.element || ""] || (IDX.elTot[c.element] || 1) / IDX.total, pSh = c.shiny ? 1 / 256 : 255 / 256;
+  const pEl = elOdds(c.habitat, false, parseFx(c.fx).weather)[c.element || ""] || (IDX.elTot[c.element] || 1) / IDX.total, pSh = c.shiny ? 1 / 256 : 255 / 256;
   const pHat = !c.xmas ? 1 : (c.xmas === true || c.xmas === "red") ? 63 / 64 / 16 : 1 / 64 / 3;
   // what helped this find (lure, bait, charm, swarm, paint) makes it less of a surprise
   const fx = parseFx(c.fx), has = k => fx.list.includes(k), help = [];
   let sP = pSp, eP = pEl, shP = pSh;
   if (has("swarm")) { sP = 1; help.push("🌀 " + L("swarm bonus: species guaranteed", "Schwarm-Bonus: Art sicher")); }
   else if (has("bait") && sp.rarity === "rare") { sP = Math.min(1, pSp * 2); help.push("🍖 " + L("bait: rare ×2", "Lockfutter: selten ×2")); }
+  if (WEATHER[fx.weather] && c.element === WEATHER[fx.weather][1]) help.push(WEATHER[fx.weather][0] + " " + L("weather: element more often", "Wetter: Element öfter"));
   if (fx.lureon && fx.lureon === c.element) { eP = 0.5 + 0.5 * pEl; help.push("🧲 " + L("lure: element ≥50%", "Köder: Element ≥50 %")); }
   if (has("paint")) { eP = (elOdds(c.habitat)[""] || 0.7) * 0.1 / 9; help.push("🎨 " + L("paint splash", "Farbklecks")); }
   if (has("charm") && c.shiny) { shP = 3 / 512; help.push("🍀 " + L("charm: shiny ×1.5", "Glücksbringer: Shiny ×1,5")); }
@@ -1391,6 +1404,135 @@ function showRare() {
     const wrap = row.closest(".rarest-wrap");                  // the two side-by-side tables: card goes full width below them
     if (CARD && wrap) { wrap.after(CARD.el); CARD.el.scrollIntoView({ behavior: "smooth", block: "nearest" }); }
   });
+}
+
+// ------------------------------------------------------------------ 📅 stream recaps
+// Start and end of each stream come from the bot (DATA.streams). Streams from before it kept track are worked out from the finds:
+// a run of at least 20 finds without a break of more than an hour.
+function streamList() {
+  const real = (DATA.streams || []).map(([a, b]) => ({ a: +new Date(a), b: +new Date(b) })).sort((x, y) => x.a - y.a);
+  const times = DATA.players.flatMap(p => p.list.map(c => +new Date(c.time))).filter(Boolean).sort((x, y) => x - y), H = 3600000, out = [];
+  let run = [];
+  const flush = () => { if (run.length >= 20) out.push({ a: run[0], b: run[run.length - 1] }); run = []; };
+  for (const x of times) {
+    if (real.length && x >= real[0].a) break;
+    if (run.length && x - run[run.length - 1] > H) flush();
+    run.push(x);
+  }
+  if (real.length && run.length && real[0].a - run[run.length - 1] < H) real[0].a = run[0]; else flush();   // the bot started counting in the middle of a stream
+  return [...out, ...real].map(s => {
+    const finds = [];
+    DATA.players.forEach(p => p.list.forEach(c => { const x = +new Date(c.time); if (x >= s.a && x <= s.b + 120000) finds.push({ c, x, owner: p }); }));
+    return { ...s, finds: finds.sort((p, q) => p.x - q.x), id: new Date(s.a).toISOString().slice(0, 16) };
+  }).filter(s => s.finds.length);
+}
+function showRecap() {
+  const S = streamList(), want = (location.hash.match(/^#recap=(.+)$/) || [])[1], app = $("#app");
+  if (!S.length) { app.innerHTML = `<section class="board"><h2>📅 ${L("Streams", "Streams")}</h2><p class="empty">${t("rmNone")}</p></section>`; return; }
+  if (!IDX) buildIdx();
+  const k = Math.max(0, want ? S.findIndex(s => s.id === want) : S.length - 1), s = S[k], F = s.finds, C = F.map(f => f.c), P = DATA.players;
+  const day = (x, o) => new Date(x).toLocaleDateString(LANG, o), clock = x => new Date(x).toLocaleTimeString(LANG, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const isLeg = c => SPECIES[c.species].rarity === "legendary", mins = Math.max(1, Math.round((s.b - s.a) / 60000));
+  const finders = Object.entries(countBy(C, c => c.finder)).sort((a, b) => b[1] - a[1]), shown = finders.filter(([n]) => vis(n));
+  const n = { sh: C.filter(c => c.shiny).length, leg: C.filter(isLeg).length, look: C.filter(c => looksOf(c).length).length, hat: C.filter(c => c.xmas).length };
+  const duels = P.reduce((m, p) => m + (p.duels || []).filter(d => d[2] && +new Date(d[0]) >= s.a && +new Date(d[0]) <= s.b + 120000).length, 0);   // counted once, at the winner
+  const firstOf = {}; P.forEach(p => p.list.forEach(c => { if (!firstOf[c.species] || c.time < firstOf[c.species].time) firstOf[c.species] = c; }));
+  const fresh = F.filter(f => firstOf[f.c.species] === f.c), pub = F.filter(f => vis(f.c.finder));
+  const rec = v => S.length > 1 && v(s) > 0 && S.every(o => o === s || v(o) < v(s)) ? ` <em class="rec" title="${esc(L("most of any stream", "die meisten aller Streams"))}">🏅</em>` : "";
+
+  // finds over time, 15-minute steps
+  const Q = 15 * 60000, a0 = Math.floor(s.a / Q) * Q, cols = Array.from({ length: Math.floor((F[F.length - 1].x - a0) / Q) + 1 }, (_, i) => ({ x: a0 + i * Q, f: [] }));
+  F.forEach(f => cols[Math.max(0, Math.floor((f.x - a0) / Q))].f.push(f.c));
+  const max = Math.max(...cols.map(c => c.f.length)), every = Math.ceil(cols.length / 9);
+  const chart = `<div class="rc-chart" style="--n:${cols.length}">${cols.map((c, i) => {
+    const hl = c.f.filter(x => x.shiny || isLeg(x)), hab = Object.entries(countBy(c.f, x => x.habitat)).sort((a, b) => b[1] - a[1]).map(([h]) => META.habitats[h]).filter(Boolean);
+    const tip = `${clock(c.x)}–${clock(c.x + Q)}: ${L(`${c.f.length} finds`, `${c.f.length} Funde`)}` + (hab.length ? " · " + hab.map(h => h.icon + " " + nm(h)).join(", ") : "") + (hl.length ? " · " + hl.map(critterName).join(", ") : "");
+    return `<div class="rc-col" tabindex="0" data-tip="${esc(tip)}"><span class="rc-hl">${hl.map(x => x.shiny ? "✨" : "👑").slice(0, 2).join("")}</span><i style="height:${Math.round(100 * c.f.length / max)}%"></i><small>${i % every ? "" : clock(c.x)}</small></div>`;
+  }).join("")}</div><p class="rc-tip hint">${esc(L("Hover or tap a bar for details. ✨ shiny, 👑 legendary", "Für Details über einen Balken fahren oder tippen. ✨ Shiny, 👑 Legendär"))}</p>`;
+
+  RARE_ROWS = [];
+  const oddsTxt = o => isFinite(o) ? t("oneIn", oneIn(o)) : "👾 " + t("oneIn", "???");
+  const row = (f, right, top) => `<div class="rm rm-click${top ? " rm-top" : ""}" data-k="${RARE_ROWS.push({ c: f.c }) - 1}" tabindex="0">${sprite(f.c.species, variantOf(f.c), { scale: 2, shiny: f.c.shiny, xmas: f.c.xmas, mod: f.c.mods })}
+    <div class="rm-t"><b>${esc(critterName(f.c))}</b>${f.c.nick ? ` “${esc(f.c.nick)}”` : ""}<small>${plink(f.c.finder)} · ${clock(f.x)}</small></div><div class="rm-o">${right}</div></div>`;
+  const rarest = pub.map(f => ({ f, o: critterOdds(f.c).odds })).filter(x => isFinite(x.o)).sort((a, b) => b.o - a.o).slice(0, 5);
+  const special = pub.filter(f => f.c.shiny || isLeg(f.c) || looksOf(f.c).length);
+  const habs = Object.entries(countBy(C, c => c.habitat)).sort((a, b) => b[1] - a[1]), els = Object.entries(countBy(C.filter(c => c.element), c => c.element)).sort((a, b) => b[1] - a[1]);
+  const d0 = new Date(s.a).toISOString().slice(0, 10), d1 = new Date(s.b).toISOString().slice(0, 10), later = S.slice(k + 1).some(o => new Date(o.a).toISOString().slice(0, 10) === d1);
+  const ach = later ? [] : P.filter(p => !p.hidden).map(p => [p.name, (DATA.achievements || []).filter(a => p.ach && (p.ach[a[0]] === d0 || p.ach[a[0]] === d1))]).filter(x => x[1].length);   // only the day is known
+
+  app.innerHTML = `<h2>📅 ${esc(day(s.a, { weekday: "long", day: "numeric", month: "long", year: "numeric" }))} <small>${clock(s.a)}–${clock(s.b)} · ${Math.floor(mins / 60)} h ${mins % 60} min</small></h2>
+    <div class="rc-pick">${S.map((o, i) => `<a href="#recap=${o.id}"${i === k ? ` class="on"` : ""}>${esc(day(o.a, { day: "numeric", month: "short" }))}${S.some(q => q !== o && day(q.a) === day(o.a)) ? ", " + clock(o.a) : ""} <small>${o.finds.length}</small></a>`).reverse().join("")}</div>
+    <div class="stats big">${tile(fmt(C.length) + rec(o => o.finds.length), L("critters found", "Critter gefunden"))}${tile(finders.length + rec(o => new Set(o.finds.map(f => f.c.finder)).size), L("players", "Spieler"))}
+      ${tile("✨ " + n.sh, "Shiny")}${tile("👑 " + n.leg, L("legendary", "legendär"))}${tile("🌈 " + n.look, L("special looks", "besondere Looks"))}${n.hat ? tile("🎅 " + n.hat, L("Christmas hats", "Weihnachtsmützen")) : ""}${duels ? tile("⚔️ " + duels, L("duels", "Duelle")) : ""}</div>
+    <section class="board rc-b"><h3>📈 ${L("Finds over time", "Funde im Verlauf")}</h3>${chart}</section>
+    <div class="rarest-wrap"><section class="board rarest"><h3>💎 ${L("Rarest finds", "Seltenste Funde")}</h3><div class="rare">${rarest.map((x, i) => row(x.f, oddsTxt(x.o), !i)).join("")}</div></section>
+      <section class="board rarest"><h3>🌟 ${L("Special finds", "Besondere Funde")}</h3><div class="rare rc-sp">${special.map(f => row(f, [f.c.shiny ? "✨" : "", isLeg(f.c) ? "👑" : "", ...looksOf(f.c).map(m => LOOKS[m][0])].join(""))).join("") || `<p class="empty">${L("None this time", "Diesmal keine")}</p>`}</div></section></div>
+    <div class="boards rc-b"><section class="board"><h3>🏅 ${L("Most finds", "Meiste Funde")}</h3><ol>${shown.slice(0, 10).map(([who, x]) => `<li>${plink(who)}<b>${fmt(x)}</b></li>`).join("")}</ol></section>
+      <section class="board"><h3>🗺️ ${L("Habitats", "Lebensräume")}</h3>${bars(habs.map(([h, x]) => [META.habitats[h] ? META.habitats[h].icon + " " + esc(nm(META.habitats[h])) : "?", x]), C.length)}</section>
+      <section class="board"><h3>${L("Elements", "Elemente")}</h3>${bars(els.map(([e, x]) => [META.elements[e].icon + " " + esc(nm(META.elements[e])), x, META.element_glow[e]]), C.length)}</section></div>
+    ${fresh.length ? `<section class="board rc-b"><h3>🆕 ${L("Seen for the first time ever", "Zum allerersten Mal gesehen")} (${fresh.length})</h3><div class="rc-new">${fresh.map(f => `<span title="${esc(vis(f.c.finder) ? f.c.finder : "")}">${sprite(f.c.species, variantOf(f.c), { scale: 1.5, shiny: f.c.shiny })}${esc(nm(SPECIES[f.c.species].name))}</span>`).join("")}</div></section>` : ""}
+    ${ach.length ? `<section class="board rc-b"><h3>🏆 ${L("Achievements of the day", "Erfolge des Tages")}</h3><ul class="facts">${ach.map(([who, as]) => `<li><b>${plink(who)}</b> ${as.map(a => a[1] + " " + esc(L(a[2], a[3]))).join(" · ")}</li>`).join("")}</ul></section>` : ""}`;
+  app.querySelectorAll(".rm-click").forEach(el => el.onclick = e => {
+    if (e.target.closest("a")) return;
+    const c = RARE_ROWS[+el.dataset.k].c; openCard(el, c, P.find(p => p.list.includes(c)));
+    if (CARD) { el.closest(".rarest-wrap").after(CARD.el); CARD.el.scrollIntoView({ behavior: "smooth", block: "nearest" }); }
+  });
+  const tipEl = app.querySelector(".rc-tip"), tip0 = tipEl.textContent;
+  app.querySelectorAll(".rc-col").forEach(el => { el.onmouseenter = el.onfocus = el.onclick = () => { tipEl.textContent = el.dataset.tip; }; el.onmouseleave = el.onblur = () => { tipEl.textContent = tip0; }; });
+}
+
+// ------------------------------------------------------------------ 🃏 critter card: one critter as a picture to share
+async function critterCard(c) {
+  if (!IDX) buildIdx();
+  const W = 750, H = 1050, cv = document.createElement("canvas"), x = cv.getContext("2d"); cv.width = W; cv.height = H;
+  const sp = SPECIES[c.species], hab = META.habitats[c.habitat], rar = sp.rarity, o = critterOdds(c), pe = (META.personalities || [])[c.pers], fo = (META.foods || [])[c.food], lk = looksOf(c);
+  const tint = META.element_glow[c.element] || { common: "#b9b4d6", uncommon: "#8fe0a0", rare: "#7fb8ff", legendary: "#ffd166" }[rar] || "#b9b4d6";
+  const box = (X, Y, w, h, r, fill, line, lw) => { x.beginPath(); x.roundRect(X, Y, w, h, r); if (fill) { x.fillStyle = fill; x.fill(); } if (line) { x.strokeStyle = line; x.lineWidth = lw || 3; x.stroke(); } };
+  const text = (s, X, Y, size, col, { w = 600, al = "left", max = 0 } = {}) => { let z = size; do { x.font = `${w} ${z}px "Segoe UI", "Segoe UI Emoji", system-ui, sans-serif`; } while (max && x.measureText(s).width > max && --z > 14); x.textAlign = al; x.fillStyle = col; x.fillText(s, X, Y); };
+  // frame: gold for legendary, foil rainbow for shiny, element colour otherwise
+  const fr = x.createLinearGradient(0, 0, W, H), stops = c.shiny ? ["#ffe27a", "#ff9ad0", "#8fe3ff", "#b7ff9a", "#ffe27a"] : rar === "legendary" ? ["#fff0b0", "#d99a2b", "#ffe08a", "#b87718", "#ffe9a8"] : [tint, "#4a3f7d", tint];
+  stops.forEach((q, i) => fr.addColorStop(i / (stops.length - 1), q));
+  box(0, 0, W, H, 44, fr); box(20, 20, W - 40, H - 40, 30, "#1f1a36");
+  // head
+  text(c.nick ? `“${c.nick}”` : nm(sp.name), 52, 92, 46, "#fff", { w: 800, max: 480 });
+  text((c.nick ? critterName(c) : [c.shiny ? "✨ Shiny" : "", c.element ? META.elements[c.element].icon + " " + nm(META.elements[c.element]) : "", ...lk.map(m => LOOKS[m][0] + " " + L({ tiny: "Tiny", giant: "Giant", retro: "Retro", holo: "Holo", ghost: "Ghost", glitch: "Glitched" }[m], { tiny: "Winzig", giant: "Riesig", retro: "Retro", holo: "Holo", ghost: "Geist", glitch: "Glitch" }[m])), c.xmas ? "🎅" : ""].filter(Boolean).join("  ") || L("Normal", "Normal")), 52, 130, 25, "#cfc8ee", { max: 480 });
+  text((rar === "legendary" ? "👑 " : "") + L({ common: "Common", uncommon: "Uncommon", rare: "Rare", legendary: "Legendary" }[rar], { common: "Häufig", uncommon: "Ungewöhnlich", rare: "Selten", legendary: "Legendär" }[rar]), W - 52, 88, 28, tint, { w: 700, al: "right" });
+  text("#" + fmt(c.gid || 0), W - 52, 128, 25, "#a59fc4", { al: "right" });
+  // picture window
+  const ax = 46, ay = 154, aw = W - 92, ah = 500;
+  x.save(); x.beginPath(); x.roundRect(ax, ay, aw, ah, 22); x.clip();
+  const bg = x.createLinearGradient(0, ay, 0, ay + ah); bg.addColorStop(0, "#2b2450"); bg.addColorStop(1, "#171229"); x.fillStyle = bg; x.fillRect(ax, ay, aw, ah);
+  const g = x.createRadialGradient(W / 2, ay + ah * .55, 20, W / 2, ay + ah * .55, 330); g.addColorStop(0, tint + "88"); g.addColorStop(1, tint + "00"); x.fillStyle = g; x.fillRect(ax, ay, aw, ah);
+  let seed = (c.gid || 7) * 16807 % 2147483647; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  for (let i = 0; i < 46; i++) { const q = 4 + (rnd() * 3 | 0) * 2; x.globalAlpha = .12 + rnd() * .35; x.fillStyle = i % 3 ? "#fff" : tint; x.fillRect(Math.round((ax + rnd() * aw) / 4) * 4, Math.round((ay + rnd() * ah * .8) / 4) * 4, q, q); }
+  x.globalAlpha = 1; x.fillStyle = "rgba(0,0,0,.35)"; x.beginPath(); x.ellipse(W / 2, ay + ah - 52, 170, 22, 0, 0, 7); x.fill();
+  const art = await downloadGifFx(c.species, c, true, true), k = Math.min((aw - 20) / art.width, (ah - 10) / art.height, 1.9);
+  x.imageSmoothingEnabled = k !== 1; x.imageSmoothingQuality = "high";
+  x.drawImage(art, W / 2 - art.width * k / 2, ay + ah - 44 - art.height * k * .93, art.width * k, art.height * k);
+  x.restore(); box(ax, ay, aw, ah, 22, null, tint, 4);
+  // facts
+  const fact = (X, Y, w, label, val, col = "#fff") => { box(X, Y, w, 82, 16, "#2c254b"); text(label, X + 18, Y + 30, 19, "#a59fc4"); text(val, X + 18, Y + 64, 27, col, { w: 700, max: w - 36 }); };
+  const half = (aw - 14) / 2, when = new Date(c.time).toLocaleDateString(LANG, { day: "numeric", month: "long", year: "numeric" });
+  fact(ax, 674, half, L("Found by", "Gefunden von"), c.finder === "-" ? t("deletedPlayer") : c.finder); fact(ax + half + 14, 674, half, L("Found on", "Gefunden am"), when);
+  fact(ax, 770, half, L("Habitat", "Lebensraum"), hab ? hab.icon + " " + nm(hab) : "?"); fact(ax + half + 14, 770, half, L("Odds of this exact kind", "Chance für genau diese Sorte"), isFinite(o.odds) ? t("oneIn", oneIn(o.odds)) : "👾 " + t("oneIn", "???"), "#ffb84a");
+  fact(ax, 866, half, L("Personality", "Persönlichkeit"), pe ? "😊 " + nm(pe) : "?"); fact(ax + half + 14, 866, half, L("Loves", "Liebt"), fo ? fo.icon + " " + nm(fo) : "?");
+  text("🐾 Critterdex", 52, 998, 24, "#cfc8ee", { w: 700 }); text("elundef.github.io/Critterdex", W - 52, 998, 22, "#a59fc4", { al: "right" });
+  return cv;
+}
+async function showCard(c) {
+  const z = document.createElement("div"); z.className = "zoom";
+  z.innerHTML = `<div class="zoom-in"><div class="cc-img">⏳</div><div><button class="zoom-dl cc-save">⬇ ${esc(L("Save picture", "Bild speichern"))}</button> <button class="zoom-dl cc-copy">📋 ${esc(L("Copy picture", "Bild kopieren"))}</button></div><small>${t("clickClose")}</small></div>`;
+  const close = () => { z.remove(); document.removeEventListener("keydown", key, true); }, key = e => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
+  z.onclick = e => { e.stopPropagation(); if (!e.target.closest(".zoom-dl")) close(); };
+  document.addEventListener("keydown", key, true); document.body.appendChild(z);
+  const cv = await critterCard(c), blob = await new Promise(r => cv.toBlob(r, "image/png"));
+  cv.className = "cc"; z.querySelector(".cc-img").replaceChildren(cv);
+  z.querySelector(".cc-save").onclick = () => saveGif(blob, { ...c, nick: "Card " + (c.nick || "") }, "png");
+  z.querySelector(".cc-copy").onclick = async e => {
+    const b = e.currentTarget, old = b.textContent;
+    try { await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]); b.textContent = "✅ " + L("copied!", "kopiert!"); } catch { b.textContent = "❌ " + L("not possible here, use Save", "geht hier nicht, nimm Speichern"); }
+    setTimeout(() => { b.textContent = old; }, 2200);
+  };
 }
 
 // ------------------------------------------------------------------ skill tree + duels
@@ -1969,6 +2111,7 @@ function openCard(it, c, p) {
     ["shop", "rested", "wind", "trio", "double", "nest", "fresh"].forEach(k => has(k) && eff.push(fxLine(k)));
     if (has("lure")) eff.push(fxLine("lure"));
     else if (fx.lureon) eff.push(`<li><span>🧲</span>${esc(L("Lure active", "Köder aktiv"))} (${META.elements[fx.lureon] ? META.elements[fx.lureon].icon + " " + esc(nm(META.elements[fx.lureon])) : ""})</li>`);
+    if (WEATHER[fx.weather]) eff.push(`<li><span>${WEATHER[fx.weather][0]}</span>${esc(L(WEATHER[fx.weather][2], WEATHER[fx.weather][3]))}: ${META.elements[WEATHER[fx.weather][1]].icon} ${esc(L("critters showed up more often", "tauchte öfter auf"))}</li>`);
     ["bait", "charm", "paint", "burst", "pack", "phoenix", "whale", "new"].forEach(k => has(k) && eff.push(fxLine(k)));
     if (c.xmas) eff.push(c.xmas === "red" ? fxLine("xmas") : fxLine("xmasrare", ` (${esc(L(HAT_NAMES[c.xmas][0], HAT_NAMES[c.xmas][1]))})`));
     if (fx.star) eff.push(`<li><span>⭐</span>${esc(L("reached", "erreichte"))} ${"★".repeat(+fx.star)}</li>`);
@@ -2013,6 +2156,7 @@ function openCard(it, c, p) {
       <b>${c.friend ? "💖 " : ""}${esc(critterName(c))}${ogChip(c)}</b>${c.nick ? `<span class="nick">“${esc(c.nick)}”</span>` : ""}<small>#${c.num} · ${plink(c.owner)}</small>
       ${dexLine(sp)}
       <button class="pop-zoom">⤢ ${t("enlarge")}</button>
+      <button class="pop-copy pop-card" title="${esc(L("this critter as a picture to save or share", "dieser Critter als Bild zum Speichern oder Teilen"))}">🃏 ${L("Critter card", "Critter-Karte")}</button>
       <button class="pop-copy pop-link" title="${esc(L("copy a link that opens exactly this critter", "Link kopieren, der genau diesen Critter öffnet"))}">🔗 ${L("Copy link", "Link kopieren")}</button>
       <button class="pop-copy pop-cmd" title="${esc(L("copy the command, then paste it in chat", "Befehl kopieren und im Chat einfügen"))}">📋 <code>!buddy #${c.num}</code></button>
       <small class="pop-copyperk">${buddyPerk(c)}</small></div>
@@ -2028,6 +2172,7 @@ function openCard(it, c, p) {
   el.onclick = e => e.stopPropagation();
   el.querySelector(".pop-x").onclick = closeCard;
   el.querySelector(".pop-zoom").onclick = () => zoom(c.species, c, critterName(c).replace(nm(sp.name), "").trim());
+  el.querySelector(".pop-card").onclick = () => showCard(c);
   const copy = async s => { try { await navigator.clipboard.writeText(s); } catch { const ta = document.createElement("textarea"); ta.value = s; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); } };
   el.querySelector(".pop-link").onclick = async e => {
     const b = e.currentTarget, old = b.innerHTML;

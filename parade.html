@@ -55,14 +55,16 @@ const ground = document.getElementById("ground");
 ground.style.bottom = (parseInt(Q.get("y")) || 0) + "px";
 
 // sprites with scenery: show only the critter part (fraction of the frame from the left edge)
-const CROP = { gremlin: 0.36 };
+const CROP = { gremlin: 0.375 }, CROP_RIGHT = { gremlin: 2 / 64 }, CROP_BOTTOM = { gremlin: 3 / 64 };       // ... and without the ground line below it
+// these are drawn looking left, so they are turned around when walking right
+const LEFT = new Set(["gremlin", "guinea_pig", "duck", "ladybug", "snail", "caterpillar", "seahorse", "heron", "sea_serpent", "star_whale"]);
 const walkers = new Map();     // user name (lower case) -> walker
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 function look(w, d) {
   const key = [d.species, d.element, d.shiny, d.nick, d.crown, d.user, d.mods].join("|");
   if (w.key === key) return;
-  w.key = key;
+  w.key = key; w.left = LEFT.has(d.species);
   const v = d.element || (d.shiny ? "shiny" : "normal");
   const g = GLOW[d.element] || (d.shiny ? "#ffe27a" : "");
   const mods = d.mods || "", leg = d.rarity === "legendary";
@@ -76,11 +78,11 @@ function look(w, d) {
     `${g ? `--g:${g};` : ""}background-image:url('sprites/${encodeURIComponent(d.species)}.png')"></div></div>${sparks}</div>`;
   w.spr = w.el.querySelector(".crop");          // turned around as a whole, so a cropped sprite stays cropped
   w.body = w.el.querySelector(".body");
-  w.width = 32 * s * (1 - (CROP[d.species] || 0));
+  w.width = 32 * s * (1 - (CROP[d.species] || 0) - (CROP_RIGHT[d.species] || 0));
 }
 function cropStyle(species, s) {
   const c = CROP[species];
-  return c ? `width:${(32 * s * (1 - c)).toFixed(1)}px;overflow:hidden` : "";
+  return c ? `width:${(32 * s * (1 - c - (CROP_RIGHT[species] || 0))).toFixed(1)}px;height:${(32 * s * (1 - (CROP_BOTTOM[species] || 0))).toFixed(1)}px;overflow:hidden` : "";
 }
 
 function upsert(d, hop) {
@@ -120,7 +122,7 @@ function frame(now) {
       else if (Math.random() < dt * .08) w.dir *= -1;                    // change their mind
     }
     w.el.style.transform = `translateX(${w.x.toFixed(1)}px)`;
-    if (w.spr) w.spr.classList.toggle("flip", w.dir < 0);
+    if (w.spr) w.spr.classList.toggle("flip", (w.dir < 0) !== w.left);
   }
   requestAnimationFrame(frame);
 }
