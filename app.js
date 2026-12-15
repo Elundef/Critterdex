@@ -506,8 +506,24 @@ function foodLine(p, buddy) {
   if (!F.length) return "";
   return `<div class="foodbag" title="${esc(L("food found while exploring, not fed yet", "beim Erkunden gefundenes Futter, noch nicht verfüttert"))}">🧺 ${F.map(([i, n]) => {
     const mine = buddy && buddy.food === +i;
-    return `<span${mine ? ` class="fav" title="${esc(L("your buddy's favourite: !feed", "Lieblingsessen des Buddys: !füttern"))}"` : ""}>${META.foods[i].icon} ${esc(nm(META.foods[i]))} <b>×${fmt(n)}</b></span>`; }).join("")}</div>`;
+    return `<button data-food="${i}"${mine ? ` class="fav"` : ""} title="${esc(mine ? L("your buddy's favourite: !feed", "Lieblingsessen des Buddys: !füttern") : L("who loves this?", "wer liebt das?"))}">${META.foods[i].icon} ${esc(nm(META.foods[i]))} <b>×${fmt(n)}</b></button>`; }).join("")}</div><div class="foodfans" hidden></div>`;
 }
+// click a food: every critter of this player that loves it
+document.addEventListener("click", e => {
+  const fan = e.target.closest(".foodfans [data-num]");
+  if (fan) { PENDING_CARD = +fan.dataset.num; openPendingCard(); return; }
+  const b = e.target.closest(".foodbag [data-food]");
+  if (!b || !SHOW_P) return;
+  const box = b.parentElement.nextElementSibling, was = b.classList.contains("on");
+  b.parentElement.querySelectorAll(".on").forEach(x => x.classList.remove("on"));
+  box.hidden = was;
+  if (was) return;
+  b.classList.add("on");
+  const fo = META.foods[b.dataset.food], fans = SHOW_P.list.filter(c => c.food === +b.dataset.food).reverse();
+  box.innerHTML = fans.length ? `<small>${fo.icon} ${esc(L("Loved by", "Das lieben"))} <b>${fmt(fans.length)}</b> · ${esc(L("make one your buddy, then !feed", "mach einen zum Buddy, dann !füttern"))}</small><div>${fans.map(c =>
+      `<button data-num="${c.num}" title="!buddy #${c.num}">${sprite(c.species, variantOf(c), { scale: 1, shiny: c.shiny, xmas: c.xmas, mod: c.mods })}<span>#${c.num} ${esc(critterName(c))}${c.num === SHOW_P.buddy ? " 🐾" : ""}${c.fed ? ` <i>🍽️ ${fmt(c.fed)}×</i>` : ""}</span></button>`).join("")}</div>`
+    : `<small>${esc(L("None of these critters loves that yet. Maybe the next one!", "Das liebt hier noch niemand. Vielleicht der Nächste!"))}</small>`;
+});
 
 let FILTER = "all", SHOWN = 120;
 function showPlayer(name) {
@@ -1257,6 +1273,7 @@ function rareMoments() {
 }
 
 // how rare this exact critter is: species in its habitat × element × shiny × Christmas hat
+// the bot's rarity achievements use the same formula: change both together
 function critterOdds(c) {
   if (!IDX) buildIdx();
   const sp = SPECIES[c.species];
