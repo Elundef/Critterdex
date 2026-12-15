@@ -1580,10 +1580,11 @@ function playerStats(p) {
   const fav = Object.entries(bySp).sort((a, b) => b[1] - a[1])[0], favHab = Object.entries(byHab).sort((a, b) => b[1] - a[1])[0];
   const firstFind = p.list.reduce((a, c) => !a || c.time < a.time ? c : a, null);
   const sh = p.list.filter(c => c.shiny && c.tries).sort((a, b) => a.tries - b.tries)[0];
-  const exp = p.list.length / 256;                          // 1 in 256 per critter
+  const found = DATA.players.flatMap(q => q.list).filter(c => c.finder === p.name), foundSh = found.filter(c => c.shiny).length;
+  const exp = found.length / 256;                           // 1 in 256 per critter the player found
   const expected = exp.toLocaleString(LANG, { maximumSignificantDigits: 2 });
-  const factor = exp > 0 ? p.shinyCount / exp : 0;
-  const luckLine = p.shinyCount === 0 ? "" : factor >= 1.5 ? t("luckier", Math.round(factor).toLocaleString(LANG))
+  const factor = exp > 0 ? foundSh / exp : 0;
+  const luckLine = foundSh === 0 ? "" : factor >= 1.5 ? t("luckier", Math.round(factor).toLocaleString(LANG))
     : factor >= .67 ? t("luckAvg") : t("luckLess");
   const elRows = [["⚪ " + t("noneEl"), p.list.filter(c => !c.element).length, "#a59fc4"],
     ...Object.entries(META.elements).map(([e, v]) => [v.icon + " " + esc(nm(v)), byEl[e] || 0, META.element_glow[e]])];
@@ -1592,7 +1593,7 @@ function playerStats(p) {
       ${`<div class="board rec"><h3>❤️ ${t("fav")}</h3><div>${fav ? `${esc(nm(SPECIES[fav[0]].name))} — <b>${fav[1]}×</b>` : t("none0")}</div></div>`}
       ${`<div class="board rec"><h3>🗺️ ${t("favhab")}</h3><div>${favHab && META.habitats[favHab[0]] ? `${META.habitats[favHab[0]].icon} ${esc(nm(META.habitats[favHab[0]]))} — <b>${favHab[1]}×</b>` : t("none0")}</div></div>`}
       ${`<div class="board rec"><h3>📅 ${t("first")}</h3><div>${firstFind ? `${esc(critterName(firstFind))} — ${esc(firstFind.date)}` : t("none0")}</div></div>`}
-      ${`<div class="board rec"><h3>🍀 ${t("luck")}</h3><div>${t("luckNote", p.shinyCount, expected)}${luckLine ? `<br><b>${luckLine}</b>` : ""}${sh ? `<br>${t("luckiest")}: <b>${fmt(sh.tries)}</b> ${t("tries")}` : ""}</div></div>`}
+      ${`<div class="board rec"><h3>🍀 ${t("luck")}</h3><div>${t("luckNote", foundSh, expected)}${luckLine ? `<br><b>${luckLine}</b>` : ""}${sh ? `<br>${t("luckiest")}: <b>${fmt(sh.tries)}</b> ${t("tries")}` : ""}</div></div>`}
     </div>
     <div class="board" style="margin-top:14px"><h3>🌈 ${t("elements")}</h3>${bars(elRows, p.list.length)}</div>`;
 }
@@ -1686,7 +1687,8 @@ function luckChartHover(root) {
 }
 
 function luckPop(p, kind) {
-  const own = p.list.filter(c => c.finder === p.name), fmtN = x => x.toLocaleString(LANG, { maximumFractionDigits: x < 10 ? 2 : 0 });
+  if (!IDX) buildIdx();
+  const own = DATA.players.flatMap(q => q.list).filter(c => c.finder === p.name), fmtN = x => x.toLocaleString(LANG, { maximumFractionDigits: x < 10 ? 2 : 0 });
   const isLeg = c => SPECIES[c.species] && SPECIES[c.species].rarity === "legendary";
   let icon, title, k, lam, lines = [], list, hitOf, probOf;
   if (kind === "shiny") {
@@ -1723,6 +1725,8 @@ function luckPop(p, kind) {
     <div class="luck-v">${esc(luckVerdict(k, lam))}</div>
     ${luckChart(own, hitOf, probOf, icon)}
     ${lines.map(x => `<p>${esc(x)}</p>`).join("")}
+    ${(() => { const gone = own.filter(hitOf).filter(c => c.owner !== p.name).length;
+      return gone ? `<p>${esc(L(`${gone} of them now belong${gone === 1 ? "s" : ""} to someone else (gift, trade or duel).`, `${gone} davon ${gone === 1 ? "gehört" : "gehören"} jetzt jemand anderem (Geschenk, Tausch oder Duell).`))}</p>` : ""; })()}
     ${list.length ? `<div class="luck-list">${list.slice(-24).reverse().map(c => `<button class="luck-c" data-num="${c.num}" title="#${c.num} ${esc(critterName(c))}">${sprite(c.species, variantOf(c), { scale: 1.6, shiny: c.shiny, xmas: c.xmas, mod: c.mods })}</button>`).join("")}</div>
       <button class="chip on luck-all">${L("Show them in the collection ↓", "In der Sammlung zeigen ↓")}</button>` : ""}</div>`;
   const close = () => z.remove();
@@ -1765,7 +1769,8 @@ function buildIdx() {                                   // facts that need all p
   DATA.players.forEach(p => p.list.forEach(c => { c.owner = p.name; all.push(c); }));
   all.sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : a.num - b.num));
   const spN = {}, kind = {}, groups = {}, freq = {}, habTot = {}, elTot = {}, last = {}, seenSp = new Set(), finderN = {};
-  all.forEach(c => {
+  all.forEach((c, i) => {
+    c.gid = i + 1;                                      // 🌍 global number: n-th critter ever found, by find time
     c.nthSpecies = spN[c.species] = (spN[c.species] || 0) + 1;
     const k = c.species + "|" + c.element + "|" + (c.shiny ? 1 : 0);
     kind[k] = (kind[k] || 0) + 1;
@@ -1866,6 +1871,7 @@ function openCard(it, c, p) {
   const together = g.filter(x => x !== c);
   const rows = [
     [L("Found by", "Gefunden von"), plink(c.finder) + (c.finder !== c.owner && c.finder !== "-" ? ` <small>· ${L("now owned by", "gehört jetzt")} ${plink(c.owner)} (${L("gift, trade or duel", "Geschenk, Tausch oder Duell")})</small>` : "")],
+    [L("Critter ID", "Critter-ID"), `<b>🌍 #${fmt(c.gid)}</b> <small>· ${L(`the ${ordinal(c.gid)} critter ever found`, `der ${fmt(c.gid)}. Critter überhaupt`)}</small>`],
     [L("When", "Wann"), esc(when.toLocaleString(loc, { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" })) + ` <small>· ${ago(Date.now() - when)}</small>`],
     [L("Where", "Wo"), h ? h.icon + " " + esc(nm(h)) : esc(c.habitat)],
     [L("Rarity", "Seltenheit"), rarityLabel(sp.rarity) + (c.shiny ? ` · ✨ Shiny${c.tries ? ` ${L("after", "nach")} <b>${fmt(c.tries)}</b> ${t("tries")}` : ""}` : "")],

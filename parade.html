@@ -60,12 +60,13 @@ const walkers = new Map();     // user name (lower case) -> walker
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 function look(w, d) {
-  const key = [d.species, d.element, d.shiny, d.nick, d.crown, d.user].join("|");
+  const key = [d.species, d.element, d.shiny, d.nick, d.crown, d.user, d.mods].join("|");
   if (w.key === key) return;
   w.key = key;
   const v = d.element || (d.shiny ? "shiny" : "normal");
   const g = GLOW[d.element] || (d.shiny ? "#ffe27a" : "");
-  const leg = d.rarity === "legendary", s = leg ? SIZE * 1.35 : SIZE;
+  const mods = d.mods || "", leg = d.rarity === "legendary";
+  const s = SIZE * (leg ? 1.35 : 1) * (mods.includes("tiny") ? .55 : mods.includes("giant") ? 1.45 : 1);   // 🔍 tiny / 🐘 giant look
   const name = (d.crown ? "👑 " : "") + esc(d.user) + (d.nick ? ` · “${esc(d.nick)}”` : "");
   let sparks = "";
   if (d.shiny) for (let i = 0; i < 4; i++)
@@ -129,7 +130,7 @@ requestAnimationFrame(frame);
 function handle(d) {
   if (d.critters === "parade" && Array.isArray(d.list)) d.list.forEach(x => upsert(x, false));
   else if (d.critters === "walker") upsert(d.walker, true);
-  else if (d.critters === "buddy") upsert({ user: d.user, species: d.species, element: d.element, shiny: d.shiny, nick: d.nick, rarity: d.rarity }, true);
+  else if (d.critters === "buddy") upsert({ user: d.user, species: d.species, element: d.element, shiny: d.shiny, nick: d.nick, rarity: d.rarity, mods: d.mods }, true);
   else if (["found", "shiny", "legendary"].includes(d.critters)) {
     const w = walkers.get((d.user || "").toLowerCase());
     if (w && w.body) { w.body.classList.remove("hop"); void w.body.offsetWidth; w.body.classList.add("hop"); }
