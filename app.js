@@ -480,6 +480,35 @@ function showHome() {
   if (nx) nx.onclick = () => { markHowto(); nx.parentElement.remove(); };
 }
 
+// 🏆 achievements. DATA.achievements: [id, icon, en, de, infoEn, infoDe, goal, secret]; secrets are only a number (DATA.achSecrets),
+// except on the page of a player who found one (p.achs). p.ach: id -> date ("" = earned before achievements existed), p.achp: progress towards the open ones
+function achBox(p) {
+  if (!(DATA.achievements || []).length) return "";
+  const own = p.achs || [], A = [...DATA.achievements, ...own], hidden = Math.max(0, (DATA.achSecrets || 0) - own.length);
+  const mine = p.ach || {}, prog = p.achp || {}, P = DATA.players, has = id => id in mine;
+  const badge = ([id, icon, en, de, ien, ide, goal, secret]) => {
+    const got = has(id), n = P.filter(q => q.ach && id in q.ach).length;
+    const v = prog[id] || 0, date = got && mine[id] ? new Date(mine[id] + "T12:00:00").toLocaleDateString(LANG, { day: "numeric", month: "short", year: "numeric" }) : "";
+    return `<div class="ach${got ? " got" : ""}" title="${esc(L(`${n} of ${P.length} players have this`, `${n} von ${P.length} Spielern haben das`))}"><i>${icon}</i><div>
+      <b>${esc(L(en, de))}${secret ? ` <em>${L("secret", "geheim")}</em>` : ""}</b><small>${esc(L(ien, ide))}</small>
+      ${got ? `<small class="ach-d">✅ ${date || L("earned", "geschafft")} · ${Math.round(100 * n / P.length)}%</small>`
+        : goal > 1 ? `<div class="bar"><i style="width:${Math.round(100 * v / goal)}%"></i></div><small class="ach-d">${fmt(v)}/${fmt(goal)}</small>` : ""}</div></div>`;
+  };
+  const secretBadge = () => `<div class="ach sec"><i>❔</i><div><b>???</b><small>${L("secret achievement", "geheimer Erfolg")}</small></div></div>`;
+  const sorted = [...A.filter(a => has(a[0])), ...A.filter(a => !has(a[0]))];
+  return `<h2>🏆 ${L("Achievements", "Erfolge")} <small>${A.filter(a => has(a[0])).length}/${A.length + hidden}</small></h2>
+    <div class="achs">${sorted.map(badge).join("")}${Array.from({ length: hidden }, secretBadge).join("")}</div>`;
+}
+
+// 🧺 found food that hasn't been fed yet: { index in META.foods: count }; the buddy's favourite is highlighted
+function foodLine(p, buddy) {
+  const F = Object.entries(p.food || {}).filter(([i, n]) => n > 0 && (META.foods || [])[i]);
+  if (!F.length) return "";
+  return `<div class="foodbag" title="${esc(L("food found while exploring, not fed yet", "beim Erkunden gefundenes Futter, noch nicht verfüttert"))}">🧺 ${F.map(([i, n]) => {
+    const mine = buddy && buddy.food === +i;
+    return `<span${mine ? ` class="fav" title="${esc(L("your buddy's favourite: !feed", "Lieblingsessen des Buddys: !füttern"))}"` : ""}>${META.foods[i].icon} ${esc(nm(META.foods[i]))} <b>×${fmt(n)}</b></span>`; }).join("")}</div>`;
+}
+
 let FILTER = "all", SHOWN = 120;
 function showPlayer(name) {
   const p = DATA.players.find(x => x.name.toLowerCase() === name.toLowerCase());
@@ -527,9 +556,11 @@ function showPlayer(name) {
           <div class="stat"><b>${p.sinceShiny}</b><span>${t("since")}</span></div>
           ${berries(p) ? `<div class="stat berry" title="${esc(shopLine(p))}"><b>🍓 ${fmt(berries(p))}</b><span>${t("berries")}</span></div>` : ""}
         </div>
-        ${berries(p) ? `<div class="shopline">🍓 ${t("shop")}: ${esc(shopLine(p))}</div>` : ""}</div>
+        ${berries(p) ? `<div class="shopline">🍓 ${t("shop")}: ${esc(shopLine(p))}</div>` : ""}
+        ${foodLine(p, buddy)}</div>
     </section>
     <h2>📖 ${t("dex")} <small>${p.speciesSet.size}/${ORDER.length}</small></h2>${groups}
+    ${achBox(p)}
     ${playerStats(p)}
     ${skillTree(p)}
     ${duelHistory(p)}
