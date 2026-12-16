@@ -1444,11 +1444,15 @@ function showRecap() {
   const Q = 15 * 60000, a0 = Math.floor(s.a / Q) * Q, cols = Array.from({ length: Math.floor((F[F.length - 1].x - a0) / Q) + 1 }, (_, i) => ({ x: a0 + i * Q, f: [] }));
   F.forEach(f => cols[Math.max(0, Math.floor((f.x - a0) / Q))].f.push(f.c));
   const max = Math.max(...cols.map(c => c.f.length)), every = Math.ceil(cols.length / 9);
-  const chart = `<div class="rc-chart" style="--n:${cols.length}">${cols.map((c, i) => {
-    const hl = c.f.filter(x => x.shiny || isLeg(x)), hab = Object.entries(countBy(c.f, x => x.habitat)).sort((a, b) => b[1] - a[1]).map(([h]) => META.habitats[h]).filter(Boolean);
+  // one icon per kind of special find, the rarest kinds on top, stacked above the bar
+  const MARKS = [["✨", "Shiny", "Shiny", c => c.shiny], ["👑", "legendary", "Legendär", isLeg], ["👾", "glitched", "Verbuggt", "glitch"], ["🌈", "holo", "Holo", "holo"], ["👻", "ghost", "Geist", "ghost"],
+    ["📼", "retro", "Retro", "retro"], ["🐘", "giant", "Riesig", "giant"], ["🔍", "tiny", "Winzig", "tiny"]].map(([icon, en, de, is]) => ({ icon, name: L(en, de), is: typeof is === "string" ? c => looksOf(c).includes(is) : is }));
+  const marksOf = list => MARKS.filter(m => list.some(m.is)), room = 18 + 17 * Math.max(0, ...cols.map(c => marksOf(c.f).length)), used = marksOf(C);
+  const chart = `<div class="rc-chart" style="height:${154 + room}px;--room:${room}px;--n:${cols.length}">${cols.map((c, i) => {
+    const hl = c.f.filter(x => MARKS.some(m => m.is(x))), hab = Object.entries(countBy(c.f, x => x.habitat)).sort((a, b) => b[1] - a[1]).map(([h]) => META.habitats[h]).filter(Boolean);
     const tip = `${clock(c.x)}–${clock(c.x + Q)}: ${L(`${c.f.length} finds`, `${c.f.length} Funde`)}` + (hab.length ? " · " + hab.map(h => h.icon + " " + nm(h)).join(", ") : "") + (hl.length ? " · " + hl.map(critterName).join(", ") : "");
-    return `<div class="rc-col" tabindex="0" data-tip="${esc(tip)}"><span class="rc-hl">${hl.map(x => x.shiny ? "✨" : "👑").slice(0, 2).join("")}</span><i style="height:${Math.round(100 * c.f.length / max)}%"></i><small>${i % every ? "" : clock(c.x)}</small></div>`;
-  }).join("")}</div><p class="rc-tip hint">${esc(L("Hover or tap a bar for details. ✨ shiny, 👑 legendary", "Für Details über einen Balken fahren oder tippen. ✨ Shiny, 👑 Legendär"))}</p>`;
+    return `<div class="rc-col" tabindex="0" data-tip="${esc(tip)}"><span class="rc-hl">${marksOf(c.f).map(m => `<b>${m.icon}</b>`).join("")}</span><i style="--h:${(c.f.length / max).toFixed(3)}"></i><small>${i % every ? "" : clock(c.x)}</small></div>`;
+  }).join("")}</div><p class="rc-tip hint">${esc(L("Hover or tap a bar for details.", "Für Details über einen Balken fahren oder tippen.") + " " + used.map(m => m.icon + " " + m.name).join(", "))}</p>`;
 
   RARE_ROWS = [];
   const oddsTxt = o => isFinite(o) ? t("oneIn", oneIn(o)) : "👾 " + t("oneIn", "???");
