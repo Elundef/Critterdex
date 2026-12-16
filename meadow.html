@@ -81,7 +81,7 @@ function build() {
 // ---------- critters ----------
 const imgs = {}; for (const k in SPR) { imgs[k] = new Image(); imgs[k].src = SPR[k]; }
 const CROP = { gremlin: .375 }, CROP_R = { gremlin: 2 / 64 }, CUT = { gremlin: 3 / 64 };      // the part of the picture that is scenery: left (wall), right (the next picture starts with the wall) and bottom (ground line)
-const LEFT = new Set(["gremlin", "guinea_pig", "duck", "ladybug", "snail", "caterpillar", "seahorse", "heron", "sea_serpent", "star_whale"]);   // drawn looking left
+const LEFT = new Set(["gremlin", "guinea_pig", "armadillo", "duck", "ladybug", "snail", "caterpillar", "seahorse", "heron", "sea_serpent", "star_whale"]);   // drawn looking left
 const free = (x, y) => !inPond(x, y, 12) && Math.hypot(x - FIRE.x, (y - FIRE.y) * 2) > 24;
 const crew = [];
 // a free place that isn't next to someone else (or where someone is heading)

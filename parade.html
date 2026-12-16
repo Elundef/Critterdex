@@ -57,7 +57,7 @@ ground.style.bottom = (parseInt(Q.get("y")) || 0) + "px";
 // sprites with scenery: show only the critter part (fraction of the frame from the left edge)
 const CROP = { gremlin: 0.375 }, CROP_RIGHT = { gremlin: 2 / 64 }, CROP_BOTTOM = { gremlin: 3 / 64 };       // ... and without the ground line below it
 // these are drawn looking left, so they are turned around when walking right
-const LEFT = new Set(["gremlin", "guinea_pig", "duck", "ladybug", "snail", "caterpillar", "seahorse", "heron", "sea_serpent", "star_whale"]);
+const LEFT = new Set(["gremlin", "guinea_pig", "armadillo", "duck", "ladybug", "snail", "caterpillar", "seahorse", "heron", "sea_serpent", "star_whale"]);
 const walkers = new Map();     // user name (lower case) -> walker
 const rnd = (a, b) => a + Math.random() * (b - a);
 
