@@ -131,6 +131,9 @@ function sprite(species, variant = "normal", { scale = 3, shiny = false, unknown
 }
 let CROWN = new Set(), HID = new Set();        // HID: players who left the leaderboards with !critterhide
 const vis = name => !HID.has(name);
+let TAGGED = {};                                // 🏷️ name -> bought name tag colour (Stardust shop)
+const TAG_IDS = ["red", "orange", "green", "blue", "pink", "purple", "gold", "galaxy", "rainbow"];
+const ntag = n => TAGGED[n] ? ` class="nt nt-${TAGGED[n]}"` : "";
 const crowned = n => (CROWN.has(n) ? "👑 " : "") + n;
 const variantOf = c => c.element || (c.shiny ? "shiny" : "normal");
 // !look in chat: the version a player picked for a species ("normal", "shiny" or an element)
@@ -184,6 +187,7 @@ async function load() {
       .filter(d => SPECIES[d.mine.species] && SPECIES[d.theirs.species]);
   });
   CROWN = new Set(DATA.players.filter(p => p.crown).map(p => p.name));
+  TAGGED = Object.fromEntries(DATA.players.filter(p => TAG_IDS.includes(p.tag)).map(p => [p.name, p.tag]));
   HID = new Set(DATA.players.filter(p => p.hidden).map(p => p.name));
   $("#players").innerHTML = DATA.players.map(p => `<option value="${esc(p.name)}">`).join("");
   route();
@@ -221,6 +225,8 @@ function header() {
   const sw = swarmNow(), vi = visitorNow(), wx = weatherNow();
   $("#habitat").innerHTML = (h ? `<a href="#habitats">${t("now")} <b>${h.icon} ${esc(nm(h))}</b> <span class="habcd"></span></a>` : "")
     + (vi ? ` <a href="#habitats" class="swarmtag visittag" title="${esc(L("A legendary from another habitat is visiting: a legendary find can be it or the local one (50/50, same total odds), with this habitat's element chances", "Ein Legendärer aus einem anderen Lebensraum ist zu Besuch: ein legendärer Fund kann er oder der heimische sein (50/50, gleiche Gesamtchance), mit den Element-Chancen von hier"))}">👣 <b>${esc(nm(SPECIES[vi.species].name))}</b></a>` : "")
+    + (DATA.bounty && SPECIES[DATA.bounty.species] ? ` <a href="#howto" class="swarmtag bountytag" title="${esc(L("Wanted this stream: the first finder gets 50 Stardust, everyone else who finds it 15", "Gesucht in diesem Stream: wer es zuerst findet, bekommt 50 Sternenstaub, alle anderen Finder 15")
+      + (DATA.bounty.first && vis(DATA.bounty.first) ? L(". First found by ", ". Zuerst gefunden von ") + DATA.bounty.first : ""))}">📜 ${esc(L("Wanted:", "Gesucht:"))} <b>${esc(nm(SPECIES[DATA.bounty.species].name))}</b>${DATA.bounty.hunters ? " ✅" : ""}</a>` : "")
     + (wx ? ` <a href="#habitats" class="swarmtag wxtag" title="${esc(L("Weather: for 20 minutes this element shows up much more often", "Wetter: 20 Minuten lang taucht dieses Element viel öfter auf"))}">${WEATHER[wx.kind][0]} <b>${esc(L(WEATHER[wx.kind][2], WEATHER[wx.kind][3]))}</b> ${META.elements[WEATHER[wx.kind][1]].icon}+</a>` : "")
     + (sw ? ` <a href="#habitats" class="swarmtag" title="${esc(L("Critter Swarm: every !explore has a 50% chance of a bonus critter", "Critter-Schwarm: jedes !explore hat 50 % Chance auf einen Bonus-Critter"))}">🌀 <b>${esc(nm(SPECIES[sw.species].name))}</b> ${esc(L("swarm", "Schwarm"))}</a>` : "");
   $("#updated").textContent = DATA.updated ? t("updated", new Date(DATA.updated).toLocaleString(LANG)) : "";
@@ -383,6 +389,7 @@ function route() {
 const CMD_GROUPS = [
   ["🧭", "Explore & collect", "Erkunden & sammeln", [
     ["!explore", "find critters in the current habitat (every 5 minutes, short: !e)", "Critter im aktuellen Lebensraum finden (alle 5 Minuten, kurz: !e)"],
+    ["!bounty", "the wanted critter of this stream: 50 Stardust for the first finder, 15 for everyone else who finds it", "der gesuchte Critter dieses Streams: 50 Sternenstaub für den ersten Finder, 15 für alle anderen (!kopfgeld)"],
     ["!recap", "the stream so far, in one message (posted by itself at the end)", "der Stream bis jetzt in einer Nachricht (kommt am Ende von allein)"],
     ["!habitat", "where we are now and when it changes", "wo wir gerade sind und wann es wechselt"],
     ["!critterdex", "your collection in chat (!critterdex @name for someone else's)", "deine Sammlung im Chat (!critterdex @name für die von jemand anderem)"],
@@ -394,6 +401,8 @@ const CMD_GROUPS = [
     ["!buddy #12", "pick your buddy: it gives a perk from its element, legendaries an extra one of their own", "Buddy wählen: er gibt einen Bonus seines Elements, Legendäre zusätzlich einen eigenen"],
     ["!perks", "what every element and legendary buddy gives (!perks legendary, !perks yeti)", "was jedes Element und jeder legendäre Buddy bringt (!perks legendär, !perks yeti)"],
     ["!name #12 Fluffy", "give one of your critters a name", "einem deiner Critter einen Namen geben"],
+    ["!showcase #12 #45 #7", "your 3 favourites, big on your profile here (!showcase off)", "deine 3 Lieblinge groß auf deinem Profil hier (!vitrine #12 #45 #7, !vitrine aus)"],
+    ["!mytitle Lucky Day", "wear one of your achievements as a title (!mytitle shows yours)", "einen deiner Erfolge als Titel tragen (!meintitel zeigt deine)"],
     ["!look cat fire", "pick which version of a critter your Critterdex here shows (!look #12, !look cat auto)", "wählen, welche Version eines Critters dein Critterdex hier zeigt (!aussehen katze feuer, !aussehen #12)"]]],
   ["🤝", "With others", "Mit anderen", [
     ["!give @name #12", "gift a critter (then !confirm)", "einen Critter verschenken (dann !confirm)"],
@@ -403,7 +412,13 @@ const CMD_GROUPS = [
     ["!accept / !decline", "answer a trade or duel (rare ones: !accept shiny)", "Tausch oder Duell beantworten (seltene: !accept shiny)"]]],
   ["⭐", "Grow stronger", "Stärker werden", [
     ["!skills", "your skill tree and Stardust", "dein Skilltree und Sternenstaub"],
-    ["!learn quick", "spend Stardust on the next skill level", "Sternenstaub für die nächste Skill-Stufe ausgeben"]]],
+    ["!learn quick", "spend Stardust on the next skill level", "Sternenstaub für die nächste Skill-Stufe ausgeben"],
+    ["!shop", "what you can buy with Stardust (!shop tags for the name tags)", "was es für Sternenstaub gibt (!laden, Namensschilder mit !laden namen)"],
+    ["!buy gold", "coloured name tag, here and on stream: 750 a colour, Gold 1,500, Galaxy 2,500, Rainbow 4,000 (!nametag to change)", "buntes Namensschild, hier und im Stream: Farben 750, Gold 1.500, Galaxie 2.500, Regenbogen 4.000 (!kaufen gold, wechseln mit !namensschild)"],
+    ["!buy ball", "a toy for your buddy in the meadow on stream: ball 2,000, kite 3,000", "ein Spielzeug für deinen Buddy auf der Wiese im Stream: Ball 2.000, Drachen 3.000 (!kaufen ball)"],
+    ["!buy stars", "footprints your buddy leaves in the meadow: flowers 750, frost 750, stars 1,250", "Spuren, die dein Buddy auf der Wiese hinterlässt: Blumen 750, Frost 750, Sterne 1.250 (!kaufen sterne)"],
+    ["!buy snow", "a background for the showcase on your profile: snow, cave or volcano 1,500, starfall 2,000", "ein Hintergrund für die Vitrine auf deinem Profil: Schnee, Höhle oder Vulkan 1.500, Sternenfall 2.000 (!kaufen schnee)"],
+    ["!wear kite", "put one of your things on or away", "eins deiner Sachen nehmen oder wegpacken (!tragen drachen)"]]],
   ["⚙️", "Settings & more", "Einstellungen & mehr", [
     ["!critterslanguage DE", "the game answers you in German (EN = English)", "das Spiel antwortet dir auf Deutsch (EN = Englisch)"],
     ["!link", "the link to this site and to your own page (also !website)", "der Link zu dieser Seite und zu deiner eigenen Seite (auch !webseite)"],
@@ -466,7 +481,7 @@ function showHowto() {
 function showHome() {
   const P = DATA.players;
   const top = (key, fmt) => P.filter(p => !p.hidden && key(p) > 0).sort((a, b) => key(b) - key(a)).slice(0, 10)
-    .map(p => `<li><a href="#player=${encodeURIComponent(p.name)}">${esc(p.name)}</a><b>${fmt(p)}</b></li>`).join("")
+    .map(p => `<li><a href="#player=${encodeURIComponent(p.name)}"><span${ntag(p.name)}>${esc(p.name)}</span></a><b>${fmt(p)}</b></li>`).join("")
     || `<li class="empty">${t("none")}</li>`;
   const parade = ["fox", "cat", "axolotl", "chick", "penguin", "spider"].filter(s => SPECIES[s])
     .map((s, i) => sprite(s, ["normal", "flower", "normal", "light", "ice", "cosmic"][i], { scale: 2 })).join("");
@@ -562,7 +577,7 @@ function showPlayer(name) {
   $("#app").innerHTML = `
     <section class="profile">
       <div>${buddy ? sprite(buddy.species, variantOf(buddy), { scale: 5, shiny: buddy.shiny, xmas: buddy.xmas, mod: buddy.mods }) : sprite("fox", "normal", { scale: 5, unknown: true })}</div>
-      <div><h1>${esc(crowned(p.name))}</h1>
+      <div><h1><span${ntag(p.name)}>${esc(crowned(p.name))}</span></h1>${titleLine(p)}
         <div class="buddy-note">${buddy ? `🐾 ${t("buddy")}: ${buddy.nick ? `<b>“${esc(buddy.nick)}”</b> · ` : ""}${buddy.friend ? "💖 " : ""}${esc(critterName(buddy))} (#${buddy.num})` : t("nobuddy")}</div>
         ${buddy ? `<div class="buddy-perk">${buddyPerk(buddy)}</div>` : ""}
         <div class="cdbar" id="cdbar" hidden></div>
@@ -580,6 +595,7 @@ function showPlayer(name) {
         ${berries(p) ? `<div class="shopline">🍓 ${t("shop")}: ${esc(shopLine(p))}</div>` : ""}
         ${foodLine(p, buddy)}</div>
     </section>
+    ${showcase(p)}
     <h2>📖 ${t("dex")} <small>${p.speciesSet.size}/${ORDER.length}</small></h2>${groups}
     ${achBox(p)}
     ${playerStats(p)}
@@ -601,6 +617,18 @@ function showPlayer(name) {
   });
 }
 
+// 🎖️ the achievement a player wears as title (!mytitle) and 🖼️ their three favourites (!showcase)
+function titleLine(p) {
+  const a = p.title && (DATA.achievements || []).find(x => x[0] === p.title);
+  return a ? `<div class="ptitle" title="${esc(L(a[4], a[5]))}">${a[1]} ${esc(L(a[2], a[3]))}</div>` : "";
+}
+function showcase(p) {
+  const bg = ["snow", "cave", "volcano", "starfall"].includes(p.bg) ? p.bg : "";                       // 🏔️ bought in the Stardust shop
+  let mine = (p.show || []).map(n => p.list.find(c => c.num === n)).filter(Boolean);
+  if (!mine.length && bg) mine = p.list.filter(c => c.num === p.buddy).concat(p.list.slice(-1)).slice(0, 1);      // a background but no showcase yet: the buddy stands there
+  return mine.length ? `<h2>🖼️ ${L("Showcase", "Vitrine")}</h2><div class="vitrine${bg ? ` vit-bg" style="background-image:url(bg/${bg}.png)` : ""}">${mine.map(c => `<div class="vit${c.shiny ? " vit-s" : SPECIES[c.species].rarity === "legendary" ? " vit-l" : ""}">
+    ${sprite(c.species, variantOf(c), { scale: 5, shiny: c.shiny, xmas: c.xmas, mod: c.mods })}<b>${esc(critterName(c))}</b>${c.nick ? `<i>“${esc(c.nick)}”</i>` : ""}<small>#${c.num} · ${esc(L("found by", "gefunden von"))} ${esc(c.finder)}</small></div>`).join("")}</div>` : "";
+}
 function shopLine(p) {
   const it = TXT[LANG].items;
   return Object.entries(p.buys || {}).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n}× ${it[k] || k}`).join(" · ");
@@ -1602,7 +1630,7 @@ function bars(rows, total) {   // rows: [label html, count, colour]
     <b>${fmt(n)}</b><small>${pct(n, total)}</small></div>`).join("")}</div>`;
 }
 const tile = (v, l) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`;
-const plink = n => n === "-" ? `<i class="gone">${t("deletedPlayer")}</i>` : `<a href="#player=${encodeURIComponent(n)}">${esc(crowned(n))}</a>`;
+const plink = n => n === "-" ? `<i class="gone">${t("deletedPlayer")}</i>` : `<a href="#player=${encodeURIComponent(n)}">${TAGGED[n] ? `<span${ntag(n)}>${esc(crowned(n))}</span>` : esc(crowned(n))}</a>`;
 
 function showStats() {
   const P = DATA.players, all = P.flatMap(p => p.list.map(c => Object.assign({ owner: p.name }, c)));

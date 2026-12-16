@@ -32,7 +32,26 @@ const SNOWY = { ...T.day, sky: ["#8fa6c2", "#a9bdd2", "#c5d3e1", "#dde6ee"], far
 const Q = new URLSearchParams(location.search), DEMO = !!CREW.length || Q.get("demo") === "1", NAMES = Q.get("names") !== "0", MAX = parseInt(Q.get("max")) || 16;
 const byClock = () => { const d = new Date(), h = d.getHours() + d.getMinutes() / 60; return d.getMonth() === 9 ? "spooky" : h >= 8 && h < 17 ? "day" : h >= 17 && h < 20.5 || h >= 6 && h < 8 ? "eve" : "night"; };
 let theme = T[Q.get("t")] ? Q.get("t") : DEMO ? "day" : byClock(), wx = "", bg = null, props = [];
-const pal = () => theme !== "day" || !wx ? T[theme] : wx === "snow" ? SNOWY : GREY;
+// other places than the meadow: ?place=snow|beach|cave|volcano|starfall, or ?place=auto = wherever the game is right now.
+// Each one changes colours (per time of day where the sky can be seen), plants and the water; the rest stays the same.
+const DUSK = { day: 0, eve: .34, night: .62, spooky: .55 }, INK = { eve: "#4a2f62", night: "#0d1030", spooky: "#1c0f33" };
+const mix = (a, b, k) => "#" + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, "0")).join("");
+const PLACES = {
+  snow:  { g: ["#eef4fa", "#e2ecf5", "#d6e3ef", "#c9d9e8"], far: "#c3d5e4", mid: "#a9c3cf", leaf: ["#2f6a5f", "#5f9a92", "#f2f8fc"], water: ["#9cc9e2", "#e6f5fc"], plant: "pine", shore: "#f6fbff", flowers: 10, fl: ["#ffffff", "#cfe6f7", "#e6f2fb"], path: "#b9cbdd" },
+  beach: { g: ["#f3dfa6", "#ecd496", "#e4c987", "#dabd78"], far: "#3f9ecb", mid: "#59b8d8", leaf: ["#2f8a52", "#46a862", "#6cc776"], water: ["#37aecb", "#a5ecf0"], plant: "palm", shore: "#fff2c8", flowers: 26, fl: ["#ff9ab0", "#fff6e0", "#ffc27a"], path: "#c9a968", sea: 1 },
+  cave:  { closed: 1, sky: ["#151024", "#1b1530", "#231b3d", "#2b2249"], far: "#31284f", mid: "#3a3059", g: ["#4a4068", "#42395e", "#3a3254", "#322b49"], leaf: ["#2c7f93", "#46b6c6", "#9df3ee"], trunk: "#2a2340", water: ["#1f5f86", "#7fe3ee"], tint: ["#140f2c", .16], fire: 1, flies: 16, plant: "crystal", shore: "#5f5482", flowers: 34, fl: ["#7ff0e4", "#b79cff", "#ff9ad0"], path: "#6a5f8c" },
+  volcano: { closed: 1, sky: ["#1f0f17", "#3b1620", "#6b2420", "#a53d1e"], far: "#4a2226", mid: "#37191f", g: ["#4b3a3c", "#433335", "#3a2c2f", "#312528"], leaf: ["#3a2b2e", "#4c393b", "#6a4d4a"], trunk: "#241a1d", water: ["#e2581c", "#ffd05e"], tint: ["#3a0d08", .10], fire: 1, flies: 14, plant: "rock", shore: "#2a1d20", flowers: 18, fl: ["#ff8a3a", "#ffcf4a", "#c2452a"], path: "#6b4a44", lava: 1 },
+  starfall: { closed: 1, sky: ["#0c0a26", "#1d1450", "#3a2280", "#6a3aa6"], far: "#3b2a78", mid: "#2c2160", g: ["#5a4a9a", "#50428c", "#463a7d", "#3c326e"], leaf: ["#5a3a9c", "#8a5cd0", "#d6a8ff"], trunk: "#2a1f55", water: ["#2b2f8c", "#b9c4ff"], tint: ["#150e3c", .12], stars: 1, fire: 1, flies: 24, plant: "tree", shore: "#a78be6", flowers: 60, fl: ["#ffe27a", "#9fdcff", "#ffb3f0", "#ffffff"], path: "#8d7ac4", comets: 1 } };
+const HOME = { glacier_peak: "snow", coral_coast: "beach", crystal_caves: "cave", volcano: "volcano", starfall_peak: "starfall" };   // every other habitat looks fine as the meadow
+let habitat = "", placeKey = Q.get("place") || "";
+const place = () => PLACES[placeKey === "auto" ? HOME[habitat] : placeKey];
+const pal = () => {
+  const t = theme !== "day" || !wx ? T[theme] : wx === "snow" ? SNOWY : GREY, p = place();
+  if (!p) return t;
+  if (p.closed) return { ...p, clouds: null, name: t.name };
+  const k = DUSK[theme], f = c => k ? mix(c, INK[theme], k) : c;
+  return { ...t, ...p, snowy: 0, g: p.g.map(f), far: f(p.far), mid: f(p.mid), leaf: p.leaf.map(f), water: p.water.map(f), shore: f(p.shore), path: f(p.path) };
+};
 const rndGen = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
 const rnd = (a, b) => a + Math.random() * (b - a);
 const HORIZON = 122, POND = { x: 108, y: 196, rx: 58, ry: 20 }, FIRE = { x: 322, y: 196 };
@@ -51,31 +70,128 @@ function tree(t, seed, spooky) {
     for (let i = 0; i < 46; i++) { const b = bl[i % 4], a = r() * 6.3, d = r() * b[2] * .8; px(c, t.leaf[(r() * 3) | 0], b[0] + Math.cos(a) * d, b[1] + Math.sin(a) * d, 3, 2); } }); }
 function pumpkin(lit) { return sheet(22, 19, c => { disc(c, "#a8461a", 11, 11, 10, 7); disc(c, "#e0741f", 10, 10, 9, 6); disc(c, "#f5963a", 7, 8, 3, 4); px(c, "#b85a1c", 11, 5, 1, 12); px(c, "#4d6b34", 10, 1, 3, 4); px(c, "#4d6b34", 13, 1, 2, 1);
     if (lit) { const y = "#ffe98a"; px(c, y, 5, 8, 4, 2); px(c, y, 6, 7, 2, 1); px(c, y, 13, 8, 4, 2); px(c, y, 14, 7, 2, 1); px(c, y, 5, 13, 12, 2); px(c, "#a8461a", 8, 13, 1, 1); px(c, "#a8461a", 13, 14, 1, 1); } }); }
+// ---------- cave + volcano, drawn like the critters: dark outline, light from the top left, a few clear tones per colour
+const ROCK = { cave: ["#120e22", "#1f1836", "#32284f", "#4a3d6e", "#69598f", "#8f7db3"], volcano: ["#12090d", "#22141a", "#37222a", "#523339", "#75504f", "#9b7266"] };
+const GEM = [["#123f5c", "#1f7d9c", "#45c3d2", "#a5f4ee", "#ffffff"], ["#321b66", "#6238ab", "#9a68e0", "#d9b4ff", "#ffffff"], ["#5c1a52", "#a8388a", "#ea6cb6", "#ffc0e2", "#ffffff"]];
+const LAVA = ["#7a1a12", "#c63a16", "#f26a1e", "#ffa52e", "#ffe27a"];
+function outline(c, col) {
+  const w = c.canvas.width, h = c.canvas.height, d = c.getImageData(0, 0, w, h).data, on = (x, y) => x >= 0 && y >= 0 && x < w && y < h && d[(y * w + x) * 4 + 3] > 40;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!on(x, y) && (on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1))) px(c, col, x, y);
+}
+// stones: every stone is its own facet, lit on its upper left side, with cracks in between. o: cell size, sy = how flat they lie, light(x, y), crack(x, y) = colour of the gap
+function stones(c, box, inside, tones, seed, o = {}) {
+  const q = o.cell || 10, sy = o.sy || 1, h = (a, b, k) => { const v = Math.sin(a * 127.1 + b * 311.7 + seed * 17.3 + k * 74.7) * 43758.5453; return v - Math.floor(v); };
+  for (let y = box[1]; y < box[3]; y++) for (let x = box[0]; x < box[2]; x++) {
+    if (!inside(x, y)) continue;
+    const u = x / q, v = y * sy / q, gx = Math.floor(u), gy = Math.floor(v); let d1 = 9, d2 = 9, a = 0, k = 0, dx = 0, dy = 0;
+    for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const X0 = gx + i + .15 + h(gx + i, gy + j, 1) * .7, Y0 = gy + j + .15 + h(gx + i, gy + j, 2) * .7, e = Math.hypot(u - X0, v - Y0); if (e < d1) { d2 = d1; d1 = e; a = gx + i; k = gy + j; dx = u - X0; dy = v - Y0; } else if (e < d2) d2 = e; }
+    let s = 2 + h(a, k, 3) * 1.1 - dx * 1.5 - dy * 2.1 + (o.light ? o.light(x, y) : 0);
+    if (d2 - d1 < (o.gap || .12)) { const g = o.crack && o.crack(x, y, h(a, k, 5)); if (g) { px(c, g, x, y); continue; } s = Math.min(s - 1.5, 1); }
+    const f = Math.floor(s), t = Math.max(0, Math.min(tones.length - 1, f + (s - f > .72 && (x + y) % 2 ? 1 : 0))); px(c, tones[t], x, y);
+  }
+}
+// one crystal, standing at x / y, leaning by a, with three facets and a cut tip
+function crystal(c, x, y, len, w, a, g) {
+  const ca = Math.cos(a), sa = Math.sin(a), tip = w * 1.5;
+  for (let j = -len - 4; j <= 3; j++) for (let i = -len; i <= len; i++) {
+    const u = -(j * ca) + i * sa, v = i * ca + j * sa; if (u < -2 || u > len) continue;
+    const half = u > len - tip ? w * (len - u) / tip : w * (.82 + .18 * u / len); if (Math.abs(v) > half) continue;
+    const k = v / Math.max(1, half), edge = Math.abs(v + half * .32) < .55;
+    let t = k < -.32 ? 2 : k < .42 ? 1.6 : .6; if (u > len - tip) t += k < -.1 ? 1 : .3; t -= Math.max(0, 1 - u / (len * .45)) * .9;
+    const f = Math.floor(t); px(c, edge && u > len * .12 ? g[3] : g[Math.max(0, Math.min(4, f + (t - f > .5 && (i + j) % 2 ? 1 : 0)))], x + i, y + j);
+  }
+  for (const q of [.5, .68]) px(c, g[4], x + sa * len * q - w * .5, y - ca * len * q, 1, 3);
+}
+const MUSH = ["....ooooo....", "..oohhhhmoo..", ".ohhwhhmmmmo.", "ohhwwhmmmwmmo", "ohmhhmmmmwwmo", "ommmmwmmmmmdo", "odddwwddddddo", ".oooosssoooo.", "....osslo....", "....osslo....", "....osslo....", "...osssllo...", "...ooooooo..."];
+function mushroom(c, x, y, col) { const m = { o: "#1a1230", h: col[3], m: col[2], d: col[1], w: "#ffffff", s: "#e6dcf5", l: "#a99bc9" }; MUSH.forEach((row, j) => [...row].forEach((q, i) => m[q] && px(c, m[q], x + i, y + j))); }
+const lump = (cx, by, w, h, s) => (x, y) => { const k = (x - cx) / w, n = Math.sin(x * .55 + s) * 1.6 + Math.sin(x * .21 + s * 2) * 2.4; return Math.abs(k) < 1 && y <= by && y > by - (h * Math.sqrt(1 - k * k) ** 1.1) - n; };
+function caveThing(seed) {
+  return sheet(70, 96, c => { const g = GEM[seed % 3], g2 = GEM[(seed + 1) % 3], T = ROCK.cave;
+    if (seed % 4 === 1) { for (const [x, w, h] of [[24, 13, 44], [46, 15, 66], [60, 7, 24]]) stones(c, [0, 0, 70, 95], (X, Y) => { const q = (94 - Y) / h; return q >= 0 && q < 1 && Math.abs(X - x - Math.sin(Y * .16 + x) * 1.5) < w * Math.pow(1 - q, 1.25) + 1; }, T, seed + x, { cell: 8, sy: .5, light: (X) => (x - X) / w * 1.2 }); outline(c, "#0d0919");
+      mushroom(c, 4, 82, g); mushroom(c, 33, 83, g2); return; }
+    for (const [x, len, w, a, k] of [[22, 40, 5, -.38, g2], [50, 44, 6, .36, g], [36, 72, 8, .05, g], [27, 54, 6, -.16, g], [45, 34, 4, .14, g2], [14, 22, 4, -.6, g], [58, 24, 4, .62, g2]]) { const o = sheet(70, 96, q => { crystal(q, x, 86, len, w, a, k); outline(q, "#0f1836"); }); c.drawImage(o, 0, 0); }
+    const base = sheet(70, 96, q => { stones(q, [0, 70, 70, 95], lump(35, 94, 32, 13, seed), T, seed, { cell: 8, light: (x, y) => (84 - y) / 9 }); outline(q, "#0d0919"); }); c.drawImage(base, 0, 0);
+    if (seed % 2) mushroom(c, 2, 83, g2); });
+}
+function lavaThing(seed) {
+  return sheet(70, 96, c => { const T = ROCK.volcano, hot = (x, y, k) => k > .62 && y > 50 ? LAVA[2 + (x + y) % 2] : null;
+    if (seed % 4 === 1) { const bark = ["#150c10", "#2a1a1e", "#443034", "#6b4d4c"];               // burnt tree
+      const limb = (x, y, a, len, w) => { for (let i = 0; i < len; i++) { const q = Math.max(1, Math.round(w * (1 - i / len * .7))); px(c, bark[1], x, y, q, 2); px(c, bark[3], x, y, 1, 2); if (q > 2) px(c, bark[2], x + 1, y, 1, 2); if (q > 3) px(c, bark[0], x + q - 1, y, 1, 2); a += Math.sin(i * .4 + x) * .05; x += Math.cos(a); y += Math.sin(a); if (w > 3 && i > len * .35 && i % 11 === 0) limb(x, y, a + (i % 2 ? .85 : -.85), len * .42, w * .55); } };
+      limb(33, 88, -1.62, 66, 8); limb(37, 60, -.75, 24, 4); limb(34, 52, -2.4, 24, 4); for (const [x, y] of [[35, 78], [37, 70], [36, 62]]) { px(c, LAVA[2], x, y, 1, 4); px(c, LAVA[4], x, y + 1, 1, 1); } outline(c, "#0c0609"); }
+    else { for (const [x, w, h, k] of [[46, 15, 52, 3], [26, 17, 40, 1], [57, 11, 24, 5], [12, 10, 18, 7]]) { const o = sheet(70, 96, q => { stones(q, [0, 10, 70, 95], (X, Y) => { const e = (94 - Y) / h, top = h - Math.abs(Math.round((X - x) / 5)) * 4 - ((Math.round((X - x) / 5) + 9) % 2) * 5; return e >= 0 && 94 - Y < top && Math.abs(X - x) < w * (1 - e * .25); }, T, seed + k, { cell: 10, sy: .62, light: (X, Y) => (x - X) / w * .9 + (94 - Y) / h * .7 - .5, crack: hot }); outline(q, "#0c0609"); }); c.drawImage(o, 0, 0); } }
+    const base = sheet(70, 96, q => { stones(q, [0, 78, 70, 95], lump(35, 94, 33, 7, seed), T, seed + 9, { cell: 7, light: () => -.2 }); outline(q, "#0c0609"); }); c.drawImage(base, 0, 0); });
+}
+// everything behind the ground: the cave opens to a deeper hall, the volcano smokes on the left
+function caveBack(c) {
+  const T = ROCK.cave, n = x => Math.sin(x * .07) * 6 + Math.sin(x * .19 + 1) * 4 + Math.sin(x * .43) * 2, r = rndGen(19);
+  for (let y = 0; y < HORIZON + 4; y++) { px(c, ["#141a3a", "#18224a", "#1d2c5a", "#24386b"][Math.min(3, y / 32 | 0)], 0, y, W, 1); if (y % 32 < 3 && y > 4) for (let x = y % 2; x < W; x += 2) px(c, ["#141a3a", "#141a3a", "#18224a", "#1d2c5a"][Math.min(3, y / 32 | 0)], x, y); }
+  for (let i = 0; i < 26; i++) { const x = 60 + r() * 360, h = 10 + r() * 44, w = 3 + r() * 6, up = i % 2; for (let j = 0; j < h; j++) { const q = Math.round(w * (1 - j / h)); px(c, "#1a2148", x - q, up ? HORIZON + 3 - j : 26 + j, q * 2 + 1, 1); if (q > 1) px(c, "#2b3a70", x - q, up ? HORIZON + 3 - j : 26 + j, 1, 1); } }
+  for (let i = 0; i < 18; i++) { const x = 90 + r() * 300, g = GEM[i % 3]; crystal(c, x | 0, HORIZON + 2, 5 + r() * 11 | 0, 2, r() - .5, g); }
+  stones(c, [0, 0, W, HORIZON + 6], (x, y) => ((x - 240) / (172 + n(y * 3) * .9)) ** 2 + ((y - 118) / (84 + n(x))) ** 2 > 1, T, 5, { cell: 21, light: (x, y) => -.3 - Math.max(0, 40 - y) / 45 + Math.max(0, 1 - Math.abs(((x - 240) / 172) ** 2 + ((y - 118) / 84) ** 2 - 1.12) * 5) * .9 });
+  for (const [x, h, w] of [[52, 52, 10], [86, 34, 7], [118, 64, 9], [150, 30, 6], [338, 38, 7], [366, 66, 10], [398, 32, 7], [432, 56, 9], [462, 36, 7], [20, 34, 8]]) { const o = sheet(40, 80, q => { stones(q, [0, 0, 40, 78], (X, Y) => Y < h && Math.abs(X - 20 - Math.sin(Y * .2 + x)) < w * Math.pow(1 - Y / h, .8) + .4, T, x, { cell: 8, sy: .45, light: (X) => .5 + (20 - X) / w * 1.1 }); outline(q, "#0d0919"); px(q, "#8fd8f0", 20, h + 1, 1, 2); }); c.drawImage(o, x - 20, 0); }
+  for (const [x, y, k] of [[64, 78, 0], [424, 70, 1], [34, 96, 2], [452, 104, 0]]) for (const [d, l, a] of [[-5, 10, -.5], [0, 16, 0], [5, 11, .5]]) { const o = sheet(60, 40, q => { crystal(q, 30 + d, 34, l, 3, a, GEM[k]); outline(q, "#0f1836"); }); c.drawImage(o, x - 30, y - 34); }
+}
+function volcanoBack(c) {
+  const T = ROCK.volcano, r = rndGen(7), sky = ["#1a0d1a", "#351523", "#66231f", "#a8421d"];
+  for (let y = 0; y < HORIZON + 4; y++) { const i = Math.min(3, y / 31 | 0); px(c, sky[i], 0, y, W, 1); if (i && y % 31 < 5) for (let x = y % 2; x < W; x += 2) px(c, sky[i - 1], x, y); }
+  for (let i = 0; i < 30; i++) { const x = r() * W, y = 8 + r() * 74, w = 14 + r() * 34; for (let j = 0; j < 4; j++) px(c, y < 40 ? "#2b1622" : "#4d1d22", x + j * 3 + r() * 4, y + j, w - j * 6, 1); }
+  const peak = (cx, top, w, seed, far) => { const edge = x => { const d = Math.abs(x - cx), m = far ? 8 : 15; return d < m ? top + 3 + (d < m - 4 ? 3 : 0) + Math.sin(x) : top + Math.pow((d - m) / (w - m), .72) * (HORIZON - top + 6) + Math.sin(x * .5 + seed) * 2 + Math.sin(x * .17) * 2.5; };
+    const o = sheet(W, HORIZON + 8, q => { stones(q, [Math.max(0, cx - w), top, Math.min(W, cx + w), HORIZON + 8], (x, y) => y > edge(x), far ? T.slice(0, 4) : T, seed, { cell: far ? 9 : 13, sy: .55, light: (x, y) => (far ? -1.1 : -.3) + (cx - x) / w * 1.7 }); outline(q, "#12090d");
+      if (!far) for (const [dx, len, wd, ph] of [[-3, 82, 6, 0], [7, 60, 4, 2], [-9, 44, 3, 4]]) { let x = cx + dx; for (let y = 0; y < len; y++) { x += Math.sin(y * .22 + ph) * .7 + dx * .022; const k = Math.max(1, Math.round(wd * (1 - y / len * .55))); px(q, LAVA[0], x - 1, top + 6 + y, k + 2, 1); px(q, LAVA[1], x, top + 6 + y, k, 1); if (k > 1) px(q, LAVA[3], x + (y % 7 < 3 ? 0 : 1), top + 6 + y, Math.max(1, k - 2), 1); if (y % 9 === 0) px(q, LAVA[4], x + 1, top + 6 + y, 1, 2); } }
+      px(q, LAVA[2], cx - (far ? 6 : 12), top + 4, far ? 12 : 24, 2); px(q, LAVA[4], cx - (far ? 3 : 8), top + 4, far ? 6 : 15, 1); }); c.drawImage(o, 0, 0); };
+  peak(418, 66, 110, 3, true); peak(262, 88, 90, 8, true); peak(96, 34, 138, 1, false);
+}
+function groundAndPool(c, kind) {
+  const T = ROCK[kind], lava = kind === "volcano", r = rndGen(31);
+  stones(c, [0, HORIZON, W, H], () => true, lava ? T.slice(1, 5) : T.slice(1, 5), 11, { cell: 24, sy: 2.3, gap: .05, light: (x, y) => -.75 + (y - HORIZON) / 190, crack: (x, y, k) => lava && k > .8 ? LAVA[1 + (x * 3 + y) % 2] : null });
+  for (let i = 0; i < 150; i++) { const x = r() * W, y = HORIZON + 6 + r() * 138; px(c, T[1], x, y + 1, 3, 1); px(c, T[4], x, y, 2, 1); }            // pebbles
+  const k = (x, y, m) => ((x - POND.x) / (POND.rx + m + Math.sin(x * .3) * 1.5)) ** 2 + ((y - POND.y) / (POND.ry + m * .5 + Math.sin(x * .19) * 1.2)) ** 2;
+  const rim = sheet(W, H, q => { stones(q, [30, 160, 190, 232], (x, y) => k(x, y, 8) < 1 && k(x, y, 0) >= 1, T, 23, { cell: 9, sy: 1.3, light: (x, y) => .7 + (POND.y - y) / 60 }); outline(q, "#0d0914"); }); c.drawImage(rim, 0, 0);
+  const deep = lava ? LAVA : ["#123a66", "#1b5f8c", "#2b8fb4", "#6fd6e2", "#d5fbff"];
+  for (let y = 170; y < 222; y++) for (let x = 40; x < 178; x++) { const e = k(x, y, 0); if (e >= 1) continue; const s = lava ? 2.6 - e * 1.5 : 1.9 - e * 1.8, f = Math.floor(s); px(c, deep[Math.max(0, Math.min(4, f + (s - f > .5 && (x + y) % 2 ? 1 : 0)))], x, y); }
+  if (lava) for (const [x, y, w, h] of [[78, 192, 11, 4], [103, 203, 14, 4], [128, 190, 12, 4], [141, 201, 8, 3], [97, 184, 9, 2]]) { const o = sheet(40, 20, q => { stones(q, [0, 0, 40, 20], (X, Y) => ((X - 20) / w) ** 2 + ((Y - 10) / h) ** 2 < 1 + Math.sin(X) * .12, T, x, { cell: 7, sy: 1.6 }); outline(q, LAVA[0]); }); c.drawImage(o, x - 20, y - 10); }
+  else for (const [x, l, a] of [[66, 10, -.3], [72, 15, .1], [148, 12, .3], [142, 8, -.2]]) { const o = sheet(40, 30, q => { crystal(q, 20, 26, l, 3, a, GEM[x % 3]); outline(q, "#0f1836"); }); c.drawImage(o, x - 20, (x < 100 ? 206 : 190) - 26); }
+  for (let i = 0; i < 22; i++) { const x = r() * W, y = HORIZON + 14 + r() * 124; if (inPond(x, y, 16) || Math.hypot(x - FIRE.x, (y - FIRE.y) * 2) < 34) continue;
+    if (lava) { px(c, LAVA[0], x - 1, y, 5, 2); px(c, LAVA[2], x, y, 3, 1); px(c, LAVA[4], x + 1, y, 1, 1); } else if (i % 3) crystal(c, x | 0, y | 0, 5 + i % 4, 2, (i % 5 - 2) * .2, GEM[i % 3]); else { px(c, "#e6dcf5", x + 1, y, 2, 3); px(c, GEM[i % 2 + 1][2], x - 1, y - 2, 6, 2); px(c, GEM[i % 2 + 1][3], x, y - 3, 3, 1); } }
+}
+// the plants of the other places, all 70 x 96 like the tree
+function plant(t, seed) {
+  if (t.plant === "crystal") return caveThing(seed);
+  if (t.plant === "rock") return lavaThing(seed);
+  if (!t.plant || t.plant === "tree") return tree(t, seed, t.spooky && !t.plant);
+  return sheet(70, 96, c => { const r = rndGen(seed), L = t.leaf;
+    if (t.plant === "pine") { px(c, t.trunk, 32, 74, 6, 20);
+      for (let i = 0; i < 4; i++) { const top = 8 + i * 18, w = 15 + i * 6; for (let y = 0; y < 26; y++) { const h = Math.round(w * y / 26) + (y % 5 === 4 ? 2 : 0); px(c, L[0], 35 - h, top + y, h * 2, 1); px(c, L[1], 35 - h, top + y, Math.max(1, h - 2), 1); if (y < 11) px(c, L[2], 35 - h, top + y, Math.max(2, h * 2 - 2 - (y % 3)), 1); } } }
+    else if (t.plant === "palm") { for (let y = 0; y < 62; y++) { const x = 34 + Math.round(Math.sin(y / 30) * (seed % 2 ? 7 : -7)); px(c, t.trunk, x, 93 - y, 6 - (y > 40 ? 1 : 0), 1); if (y % 6 === 0) px(c, "rgba(255,255,255,.16)", x, 93 - y, 5, 1); }
+      const tx = 36 + Math.round(Math.sin(61 / 30) * (seed % 2 ? 7 : -7)); for (let k = 0; k < 7; k++) { const a = -2.9 + k * .47 + r() * .1; for (let q = 0; q < 26; q++) { const x = tx + Math.cos(a) * q * 1.05, y = 30 + Math.sin(a) * q * .75 + q * q * .035; px(c, L[(k + (q > 16)) % 3], x, y, 4, 4 - (q > 18 ? 2 : 0)); } } px(c, "#7a4a2a", tx - 2, 33, 4, 4); px(c, "#8a5834", tx + 3, 34, 4, 4); } }); }
 function bush(t, s) { return sheet(34, 22, c => { disc(c, t.leaf[0], 17, 14, 15, 7); disc(c, t.leaf[1], 12, 11, 9, 6); disc(c, t.leaf[1], 23, 12, 8, 6); disc(c, t.leaf[2], 11, 9, 5, 3); const r = rndGen(s); for (let i = 0; i < 5; i++) px(c, t.spooky ? "#b48cff" : "#ff7a9c", 6 + r() * 22, 7 + r() * 10, 2, 2); }); }
 
 function build() {
   const t = pal(), r = rndGen(77);
   bg = sheet(W, H, c => {
+    if (t.plant === "crystal") { caveBack(c); groundAndPool(c, "cave"); return; }
+    if (t.plant === "rock") { volcanoBack(c); groundAndPool(c, "volcano"); return; }
     t.sky.forEach((col, i) => { const y0 = i * 32; px(c, col, 0, y0, W, 40); if (i) for (let x = 0; x < W; x += 2) { px(c, t.sky[i - 1], x, y0, 1, 1); px(c, t.sky[i - 1], x + 1, y0 + 2, 1, 1); } });
     if (t.stars) for (let i = 0; i < 90; i++) px(c, r() < .2 ? "#fff" : "rgba(255,255,255,.55)", r() * W, r() * 95);
+    if (t.sea) for (let y = 96; y < HORIZON; y++) { px(c, t.water[0], 0, y, W, 1); if (y % 3 === 0) for (let i = 0; i < 16; i++) px(c, t.water[1], r() * W, y, 5 + r() * 12, 1); }
     if (t.orb) { const [a, b, x, y, R] = signKey && t.spooky ? [t.orb[0], t.orb[1], 415, 48, 25] : t.orb; c.globalAlpha = .16; disc(c, a, x, y, R + 9); c.globalAlpha = .2; disc(c, a, x, y, R + 4); c.globalAlpha = 1; disc(c, a, x, y, R); if (t.stars) { disc(c, b, x - R * .3, y - R * .2, Math.round(R * .2)); disc(c, b, x + R * .35, y + R * .3, Math.round(R * .25)); disc(c, b, x + R * .2, y - R * .5, Math.round(R * .12)); } }
-    for (let x = 0; x < W; x++) { const y = 92 + Math.sin(x / 47) * 11 + Math.sin(x / 19 + 2) * 4; px(c, t.far, x, y, 1, 60); }
-    for (let x = 0; x < W; x++) { const y = 108 + Math.sin(x / 61 + 1) * 8 + Math.sin(x / 11) * 2 + (x % 7 < 3 ? -2 : 0); px(c, t.mid, x, y, 1, 50); }
+    if (!t.sea) for (let x = 0; x < W; x++) { const y = 92 + Math.sin(x / 47) * 11 + Math.sin(x / 19 + 2) * 4; px(c, t.far, x, y, 1, 60); }
+    if (!t.sea) for (let x = 0; x < W; x++) { const y = 108 + Math.sin(x / 61 + 1) * 8 + Math.sin(x / 11) * 2 + (x % 7 < 3 ? -2 : 0); px(c, t.mid, x, y, 1, 50); }
     for (let y = HORIZON; y < H; y++) { const k = (y - HORIZON) / (H - HORIZON) * 3.99, i = k | 0; px(c, t.g[i], 0, y, W, 1); if (k - i < .12 && i) for (let x = y % 2; x < W; x += 2) px(c, t.g[i - 1], x, y); }
     for (let i = 0; i < 900; i++) { const x = r() * W, y = HORIZON + 3 + r() * (H - HORIZON - 4), q = t.g[(r() * 4) | 0]; px(c, q, x, y, 1, 2); px(c, q, x + 2, y + 1, 1, 2); }
-    for (let x = 0; x < W; x += 1) { const y = 236 + Math.sin(x / 50) * 9; c.globalAlpha = .28; px(c, t.spooky ? "#8a7a8c" : "#e3cf9a", x, y, 1, 10 + Math.sin(x / 9) * 1.5); c.globalAlpha = 1; }
+    for (let x = 0; x < W; x += 1) { const y = 236 + Math.sin(x / 50) * 9; c.globalAlpha = .28; px(c, t.path || (t.spooky ? "#8a7a8c" : "#e3cf9a"), x, y, 1, 10 + Math.sin(x / 9) * 1.5); c.globalAlpha = 1; }
     if (wx === "snow" && !t.snowy) for (let i = 0; i < 700; i++) { c.globalAlpha = .35; px(c, "#dfe9f5", r() * W, HORIZON + r() * (H - HORIZON), 2 + r() * 6, 1); c.globalAlpha = 1; }
-    const fl = t.spooky ? ["#b48cff", "#e0741f", "#7a5aa8"] : ["#ff8fb4", "#fff2a8", "#ffffff", "#b79cff"];
-    for (let i = 0; i < (t.snowy ? 12 : 80); i++) { const x = r() * W, y = HORIZON + 8 + r() * 130; if (inPond(x, y, 5)) continue; const q = fl[(r() * fl.length) | 0]; px(c, t.leaf[1], x, y + 2, 1, 2); px(c, q, x - 1, y, 3, 1); px(c, q, x, y - 1, 1, 3); px(c, "#ffcf4a", x, y); }
-    disc(c, "rgba(0,0,0,.18)", POND.x, POND.y + 1, POND.rx + 4, POND.ry + 3); disc(c, t.spooky ? "#6a5f55" : "#d8c48c", POND.x, POND.y, POND.rx + 3, POND.ry + 2); disc(c, t.water[0], POND.x, POND.y, POND.rx, POND.ry);
-    for (const [lx, ly] of [[80, 204], [132, 189], [124, 206]]) { disc(c, t.leaf[1], lx, ly, 6, 2); px(c, t.water[0], lx + 2, ly - 1, 4, 1); px(c, t.spooky ? "#b48cff" : "#ff9ec2", lx - 2, ly - 3, 3, 2); }
-    for (let x = 178; x < 300; x += 17) { px(c, t.trunk, x, 124, 3, 14); px(c, "rgba(255,255,255,.12)", x, 124, 1, 14); } px(c, t.trunk, 174, 127, 126, 2); px(c, t.trunk, 174, 133, 126, 2);
+    const fl = t.fl ? t.fl : t.spooky ? ["#b48cff", "#e0741f", "#7a5aa8"] : ["#ff8fb4", "#fff2a8", "#ffffff", "#b79cff"];
+    for (let i = 0; i < (t.flowers || (t.snowy ? 12 : 80)); i++) { const x = r() * W, y = HORIZON + 8 + r() * 130; if (inPond(x, y, 5)) continue; const q = fl[(r() * fl.length) | 0]; px(c, t.leaf[1], x, y + 2, 1, 2); px(c, q, x - 1, y, 3, 1); px(c, q, x, y - 1, 1, 3); px(c, "#ffcf4a", x, y); }
+    disc(c, "rgba(0,0,0,.18)", POND.x, POND.y + 1, POND.rx + 4, POND.ry + 3); disc(c, t.shore || (t.spooky ? "#6a5f55" : "#d8c48c"), POND.x, POND.y, POND.rx + 3, POND.ry + 2); disc(c, t.water[0], POND.x, POND.y, POND.rx, POND.ry);
+    if (!t.plant || t.plant === "tree") for (const [lx, ly] of [[80, 204], [132, 189], [124, 206]]) { disc(c, t.leaf[1], lx, ly, 6, 2); px(c, t.water[0], lx + 2, ly - 1, 4, 1); px(c, t.spooky ? "#b48cff" : "#ff9ec2", lx - 2, ly - 3, 3, 2); }
+    if (!t.closed && !t.sea) for (let x = 178; x < 300; x += 17) { px(c, t.trunk, x, 124, 3, 14); px(c, "rgba(255,255,255,.12)", x, 124, 1, 14); } if (!t.closed && !t.sea) { px(c, t.trunk, 174, 127, 126, 2); px(c, t.trunk, 174, 133, 126, 2); }
   });
   props = [];
-  for (const [x, y, s] of [[30, 164, 3], [448, 170, 9], [404, 148, 21], [66, 146, 5], [468, 262, 14]]) props.push({ img: tree(t, s, t.spooky), x, y });
-  for (const [x, y, s] of [[196, 158, 4], [368, 244, 8], [26, 250, 6]]) props.push({ img: bush(t, s), x, y });
+  for (const [x, y, s] of [[30, 164, 3], [448, 170, 9], [404, 148, 21], [66, 146, 5], [468, 262, 14]]) props.push({ img: plant(t, s), x, y });
+  for (const [x, y, s] of [[196, 158, 4], [368, 244, 8], [26, 250, 6]]) if (!t.plant || t.plant === "tree" || t.plant === "pine") props.push({ img: bush(t, s), x, y });
   if (t.spooky) for (const [x, y, l] of [[214, 250, 1], [356, 168, 1], [286, 146, 0], [50, 262, 1], [420, 222, 1], [160, 154, 1]]) props.push({ img: pumpkin(l), x, y, lit: l });
-  document.querySelectorAll("#bar button").forEach(b => b.classList.toggle("on", b.dataset.t ? b.dataset.t === theme : b.dataset.s !== undefined ? b.dataset.s === signKey : b.dataset.w === wx));
+  document.querySelectorAll("#bar button").forEach(b => b.classList.toggle("on", b.dataset.p !== undefined ? b.dataset.p === placeKey : b.dataset.t ? b.dataset.t === theme : b.dataset.s !== undefined ? b.dataset.s === signKey : b.dataset.w === wx));
 }
 
 // ---------- critters ----------
@@ -87,27 +203,87 @@ const crew = [];
 // a free place that isn't next to someone else (or where someone is heading)
 const spot = me => { let best = null, bd = -1; for (let i = 0; i < 40; i++) { const x = rnd(40, 440), y = rnd(160, 256); if (!free(x, y)) continue;
   const d = Math.min(999, Math.hypot(x - FIRE.x - 40, (y - FIRE.y - 8) * 1.6), ...crew.filter(o => o !== me).flatMap(o => [Math.hypot(x - o.x, (y - o.y) * 1.6), Math.hypot(x - o.tx, (y - o.ty) * 1.6)])); if (d > 66) return [x, y]; if (d > bd) { bd = d; best = [x, y]; } } return best; };
-function join(user, sp, el, mods) {
+function join(user, sp, el, mods, tag, toy, steps) {
   if (!imgs[sp]) { imgs[sp] = new Image(); imgs[sp].src = `sprites/${encodeURIComponent(sp)}.png`; }
-  const look = { sp, v: el || "normal", mods: mods || "", sc: /tiny/.test(mods) ? .6 : /giant/.test(mods) ? 1.4 : 1 }, old = crew.find(c => c.user === user);
+  const look = { sp, tag: tag || "", toy: toy || "", steps: steps || "", v: el || "normal", mods: mods || "", sc: /tiny/.test(mods) ? .6 : /giant/.test(mods) ? 1.4 : 1 }, old = crew.find(c => c.user === user);
   if (old) { old.seen = Date.now(); if (old.sp !== sp) { old.lazy = false; old.st = "idle"; old.t = 1; } Object.assign(old, look); return old; }
-  if (crew.length >= MAX) return;
+  if (crew.length >= MAX) { const w = crew.findIndex(isWild); if (w < 0 || user.startsWith("~")) return; crew.splice(w, 1); }
   const lazy = sp === "salamander" && !crew.some(c => c.lazy); let [x, y] = spot(); if (lazy) [x, y] = [FIRE.x + 40, FIRE.y + 8];      // the first salamander gets the place by the fire
   const i = crew.length, c = { user, ...look, x, y, tx: x, ty: y, dir: i % 2 ? 1 : -1, st: lazy ? "nap" : i % 4 === 3 ? "sleep" : "idle", t: rnd(1, 7), ph: rnd(0, 8), lazy, seen: Date.now() };
   crew.push(c); return c;
 }
+// 🐾 quiet chat: wild critters (no name) keep the place alive. They walk in from the side, stay a few minutes, and make room for real buddies.
+const WILD = Math.min(12, Q.get("wild") === null ? 6 : parseInt(Q.get("wild")) || 0); let wildPool = [], wildNext = Date.now() + 1500;      // chatters first
+const isWild = c => c.user.startsWith("~");
+async function loadWild() { try { const m = await (await fetch("critters.json")).json(); wildPool = m.critters.filter(c => c.rarity !== "legendary" && c.habitats.some(h => h !== "coral_coast" && h !== "starfall_peak")); } catch { setTimeout(loadWild, 30000); } }
+function wildTick() {
+  if (!wildPool.length || !WILD) return;
+  const wild = crew.filter(isWild), here = wild.filter(c => !c.leave), want = Math.max(0, WILD - (crew.length - wild.length)), now = Date.now();
+  const go = c => { c.leave = true; c.pal = null; c.st = "walk"; c.tx = c.x < W / 2 ? -40 : W + 40; c.ty = c.y; };
+  if (here.length > want) go(here[0]);
+  here.filter(c => now > c.until).slice(0, 1).forEach(go);
+  if (here.length < want && now > wildNext) {
+    const used = new Set(crew.map(c => c.sp)), near = wildPool.filter(c => c.habitats.includes(habitat) && !used.has(c.id)), any = wildPool.filter(c => !used.has(c.id)), from = near.length ? near : any, sp = from[Math.random() * from.length | 0];
+    const els = ["fire", "water", "nature", "flower", "ice", "storm", "crystal"], c = sp && join("~" + now, sp.id, Math.random() < .25 ? els[Math.random() * 7 | 0] : "");
+    if (c) { if (frames > 300) { [c.tx, c.ty] = spot(c); c.x = Math.random() < .5 ? -30 : W + 30; c.y = c.ty; c.enter = true; c.st = "walk"; c.t = 60; } c.until = now + rnd(150, 420) * 1000; }
+    wildNext = now + (frames > 300 ? 3500 : 0);
+  }
+}
 let hearts = [];
+// 👣 footprints and ⚽🪁 toys from the Stardust shop
+let prints = [];
+const PIX = { flowers: [["#ff9ad0", "#ffe27a"], ["#ffffff", "#ffd35c"], ["#b9a2ff", "#fff3b0"]], stars: [["#ffd35c", "#fffbe0"], ["#fff3b0", "#ffffff"]], frost: [["#bfeaff", "#ffffff"], ["#8fd0f5", "#e6f8ff"]] };
+function leavePrint(c, x, y) { const p = PIX[c.steps]; if (p && prints.length < 400) prints.push({ k: c.steps, q: p[Math.random() * p.length | 0], x: x + rnd(-2, 2), y: y + rnd(-1, 2), t: 0 }); }
+function stepPrints(c, dt) {
+  if (!c.steps) return;
+  if (c.lazy) { c.fp = (c.fp || 0) + dt; if (c.fp > 2.2) { c.fp = 0; const a = rnd(0, 6.3); leavePrint(c, c.x + Math.cos(a) * rnd(18, 30), c.y + Math.sin(a) * rnd(5, 11)); } return; }      // naps by the fire: they appear around it
+  const d = Math.hypot(c.x - (c.lx === undefined ? c.x : c.lx), c.y - (c.ly === undefined ? c.y : c.ly)); if (c.lx === undefined) { c.lx = c.x; c.ly = c.y; }
+  if (d > 8) { c.side = !c.side; leavePrint(c, c.x, c.y + (c.side ? 1.5 : -1.5)); c.lx = c.x; c.ly = c.y; }
+}
+function drawPrints(dt, now) {
+  prints = prints.filter(p => (p.t += dt) < 16);
+  for (const p of prints) { const [a, b] = p.q, x = p.x, y = p.y; X.globalAlpha = Math.min(1, p.t * 4, (16 - p.t) / 5);
+    if (p.k === "flowers") { R("#4c9a4a", x, y + 1, 1, 2); R(a, x - 1, y - 1, 3, 1); R(a, x, y - 2, 1, 3); R(b, x, y - 1, 1, 1); }
+    else if (p.k === "stars") { const big = Math.sin(now / 260 + p.x * 3) > .2; R(a, x - (big ? 2 : 1), y, big ? 5 : 3, 1); R(a, x, y - (big ? 2 : 1), 1, big ? 5 : 3); R(b, x, y, 1, 1); }
+    else { R(a, x - 2, y, 5, 1); R(a, x, y - 2, 1, 5); R(b, x - 1, y - 1, 1, 1); R(b, x + 1, y - 1, 1, 1); R(b, x - 1, y + 1, 1, 1); R(b, x + 1, y + 1, 1, 1); } }
+  X.globalAlpha = 1;
+}
+const BALL = ["..ooooo..", ".owwrrwo.", "owwrrrbbo", "owwrrbbbo", "oyywwbbbo", "oyyywwggo", "oyyywgggo", ".oywgggo.", "..ooooo.."], BCOL = { o: "#2a1f3a", w: "#ffffff", r: "#ff6b6b", b: "#5aa9ff", y: "#ffd35c", g: "#6fd06a" };
+let ballImgs = null;
+function drawBall(c, now) {                                                  // idle: bounces it; walking: rolls ahead; asleep: lies next to them
+  if (!ballImgs) ballImgs = [0, 1, 2, 3].map(r => sheet(9, 9, q => BALL.forEach((row, y) => [...row].forEach((h, x) => { if (BCOL[h]) { let a = x, b = y; for (let i = 0; i < r; i++) [a, b] = [8 - b, a]; px(q, BCOL[h], a, b); } }))));
+  const walk = c.st === "walk", rest = c.st === "sleep" || c.lazy, up = rest ? 0 : walk ? Math.abs(Math.sin(now / 260 + c.ph)) * 3 : Math.abs(Math.sin(now / 420 + c.ph)) * 17, x = c.x + c.dir * (rest ? 21 : 20) * Math.max(.8, c.sc), y = c.y + 2;
+  X.fillStyle = "rgba(0,0,0,.22)"; X.beginPath(); X.ellipse(x * S, y * S - 2, 16 - up * .5, 5, 0, 0, 7); X.fill();
+  X.drawImage(ballImgs[rest ? 0 : (walk ? now / 150 | 0 : now / 420 + c.ph | 0) % 4], Math.round(x - 4.5) * S, Math.round(y - 9 - up) * S, 9 * S, 9 * S);
+}
+const KITE = ["....o....", "...oro...", "..orryo..", ".orrryyo.", "orrrryyyo", "obbbbgggo", ".obbbggo.", "..obbgo..", "...obo...", "....o...."]; let kiteImg = null;
+function drawKite(c, now) {                                                  // flies behind them on a string, with a tail of little bows
+  if (!kiteImg) kiteImg = sheet(9, 10, q => KITE.forEach((row, y) => [...row].forEach((h, x) => BCOL[h] && px(q, BCOL[h], x, y))));
+  const s = now / 900 + c.ph, kx = c.x - c.dir * (27 + Math.sin(s) * 4), ky = c.y - (c.st === "sleep" ? 44 : 58) + Math.sin(s * 1.7) * 4, hx = c.x - c.dir * 8, hy = c.y - 14;
+  X.globalAlpha = .75; for (let i = 0; i <= 26; i++) { const p = i / 26; R("#f4efff", hx + (kx - hx) * p, hy + (ky + 5 - hy) * p + Math.sin(p * Math.PI) * 6, 1, 1); } X.globalAlpha = 1;
+  for (let i = 1; i < 5; i++) { const tx = kx - c.dir * i * 2.2 + Math.sin(s * 2.4 - i) * 2, ty = ky + 4 + i * 4; R(["#ff6b6b", "#ffd35c", "#6fd06a", "#5aa9ff"][i - 1], tx - 1, ty, 3, 1); R("#2a1f3a", tx, ty + 1, 1, 2); }
+  X.drawImage(kiteImg, Math.round(kx - 6.75) * S, Math.round(ky - 9) * S, 9 * S * 1.5, 10 * S * 1.5);
+}
 function think(c, dt) {
+  if (c.leave || c.enter) {                                            // wild ones walk straight in and out, whatever is in the way
+    const dx = c.tx - c.x, dy = c.ty - c.y, d = Math.hypot(dx, dy); if (d < 2) { if (c.leave) c.gone = true; c.enter = false; c.st = "idle"; c.t = rnd(1, 4); return; }
+    c.x += dx / d * 22 * dt; c.y += dy / d * 22 * dt; c.dir = dx > 0 ? 1 : -1; return; }
   if (c.lazy) return; c.t -= dt;
   if (c.st === "walk") { const dx = c.tx - c.x, dy = c.ty - c.y, d = Math.hypot(dx, dy); if (d < 2 || c.t < 0) { c.st = "idle"; c.t = rnd(1.5, 5); return; }
     const nx = c.x + dx / d * 17 * dt, ny = c.y + dy / d * 17 * dt; if (!free(nx, ny)) { c.st = "idle"; c.t = rnd(.3, 1); return; } c.x = nx; c.y = ny; if (Math.abs(dx) > 2) c.dir = dx > 0 ? 1 : -1; return; }
   if (c.st === "play") { const o = c.pal; c.dir = o.x > c.x ? 1 : -1; if (Math.random() < dt * 1.2) hearts.push({ x: (c.x + o.x) / 2 + rnd(-8, 8), y: c.y - 30, t: 0 }); }
   if (c.t > 0) return; c.pal = null;
   if (c.st !== "walk" && crew.some(o => o !== c && Math.hypot(o.x - c.x, (o.y - c.y) * 1.6) < 30)) { c.st = "walk"; [c.tx, c.ty] = spot(c); c.t = rnd(5, 14); return; }   // too crowded here
-  const q = Math.random(), near = crew.find(o => o !== c && !o.lazy && o.st === "idle" && Math.hypot(o.x - c.x, o.y - c.y) < 75);
+  const q = Math.random(), near = crew.find(o => o !== c && !o.lazy && !o.leave && !o.enter && o.st === "idle" && Math.hypot(o.x - c.x, o.y - c.y) < 75);
   if (near && q < .45) { near.x += 0; c.st = near.st = "play"; c.pal = near; near.pal = c; c.t = near.t = rnd(4, 7);  }
   else if (q < (theme === "night" ? .75 : .58)) { c.st = "sleep"; c.t = rnd(7, 14); }
   else { c.st = "walk"; [c.tx, c.ty] = spot(c); c.t = rnd(5, 14); } }
+// 🏷️ bought name tag colours (Stardust shop); the website has the same ones in style.css
+const TAGS = { red: "#ff7b7b", orange: "#ffac5c", green: "#8fe07a", blue: "#7fc4ff", pink: "#ff9ad0", purple: "#c9a2ff", gold: ["#fff3b0", "#ffc83a", "#fff3b0"], galaxy: ["#8fa2ff", "#e08bff", "#7ff0e4"], rainbow: ["#ff7b7b", "#ffd35c", "#8fe07a", "#7fc4ff", "#d79bff", "#ff7b7b"] };
+function tagFill(tag, x, w, now) {
+  const t = TAGS[tag]; if (!t) return "#fff"; if (typeof t === "string") return t;
+  const o = now / 2600 % 1, g = X.createLinearGradient(x - w * o, 0, x - w * o + w * 2, 0); for (let k = 0; k < 2; k++) t.forEach((q, i) => g.addColorStop(Math.min(1, (k + i / (t.length - 1)) / 2), q)); return g;
+}
 function drawCritter(c, now) {
   const im = imgs[c.sp]; if (!im || !im.width) return; const fw = im.width / 8, fh = im.height / 12, k = c.sc * S, big = fw / 32;
   const moving = c.st === "walk" || c.lazy, f = c.st === "sleep" ? 0 : ((now / (moving ? 220 : 340) + c.ph) | 0) % 8, crop = CROP[c.sp] || 0, vis = 1 - crop - (CROP_R[c.sp] || 0);
@@ -115,9 +291,10 @@ function drawCritter(c, now) {
   const cx = c.x * S, by = c.y * S; X.fillStyle = "rgba(0,0,0,.25)"; X.beginPath(); X.ellipse(cx, by - 3, w * .34 * (1 - hop / 40), 8, 0, 0, 7); X.fill();
   X.save(); X.translate(cx, by - hop * S); X.scale(c.dir * (LEFT.has(c.sp) ? -1 : 1), sq); const g = GLOW[c.v]; if (g) { X.shadowColor = g; X.shadowBlur = 20; }
   X.drawImage(im, f * fw + crop * fw + .01, ROWS.indexOf(c.v) * fh + .01, fw * vis - .02, fh * (1 - cut) - .02, -w * vis / 2, -h, w * vis, h); X.restore();
-  if (NAMES) { X.font = "700 19px 'Segoe UI',sans-serif"; X.textAlign = "center"; const ty = by - h * sq - hop * S - 12, tw = X.measureText(c.user).width + 18; X.fillStyle = "rgba(30,24,52,.72)"; X.beginPath(); X.roundRect(cx - tw / 2, ty - 18, tw, 25, 9); X.fill(); X.fillStyle = "#fff"; X.fillText(c.user, cx, ty); }
+  if (NAMES && !isWild(c)) { X.font = "700 19px 'Segoe UI',sans-serif"; X.textAlign = "center"; const ty = by - h * sq - hop * S - 12, tw = X.measureText(c.user).width + 18; X.fillStyle = "rgba(30,24,52,.72)"; X.beginPath(); X.roundRect(cx - tw / 2, ty - 18, tw, 25, 9); X.fill(); X.fillStyle = tagFill(c.tag, cx - tw / 2, tw, now); X.fillText(c.user, cx, ty); }
   if (c.st === "sleep") for (let i = 0; i < 3; i++) { const p = (now / 2600 + i / 3 + c.ph) % 1; X.globalAlpha = Math.sin(p * 3.14); X.fillStyle = "#fff"; X.font = `800 ${16 + p * 16}px 'Segoe UI'`; X.fillText("z", cx + c.dir * w * .3 + p * 26, by - h * .75 - p * 46); X.globalAlpha = 1; } }
 function light(x, y, r, col, a) { const g = X.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col); g.addColorStop(1, "rgba(0,0,0,0)"); X.globalAlpha = a; X.globalCompositeOperation = "lighter"; X.fillStyle = g; X.fillRect(x - r, y - r, r * 2, r * 2); X.globalAlpha = 1; X.globalCompositeOperation = "source-over"; }
+const disc2 = (col, cx, cy, r) => { X.fillStyle = col; for (let y = -r | 0; y <= r; y++) { const w = Math.round(Math.sqrt(Math.max(0, r * r - y * y))); X.fillRect(Math.round(cx - w) * S, Math.round(cy + y) * S, w * 2 * S, S); } };
 const R = (col, x, y, w, h) => { X.fillStyle = col; X.fillRect(Math.round(x) * S, Math.round(y) * S, w * S, h * S); };
 
 // ---------- weather: every drop / flake has its own place, speed and size, and comes back somewhere else ----------
@@ -128,6 +305,7 @@ function newDrop(anywhere) {
   return { z, x: rnd(-10, W + 70), y: anywhere ? rnd(-20, H) : rnd(-90, -4), v: 190 + z * 190 + rnd(-25, 25), l: 3 + z * 8 + rnd(0, 3), end: rnd(HORIZON + 4 + z * 60, H + 6) };
 }
 function drawWeather(dt) {
+  if (pal().closed && pal().plant !== "tree") return;                  // no rain inside the cave or the volcano
   if (!wx) { drops = []; splashes = []; return; }
   const want = wx === "snow" ? 190 : wx === "thunder" ? 330 : 210, wind = wx === "thunder" ? -.3 : -.13;
   if (drops.kind !== wx) { drops = []; drops.kind = wx; splashes = []; }
@@ -189,14 +367,15 @@ function drawSign(now) {
   if (!sign || sign.key !== signKey + time) { sign = makeSign(time); sign.key = signKey + time; }
   X.save(); X.imageSmoothingEnabled = false; X.translate(960, 0); X.rotate(Math.sin(now / 1900) * .008); X.drawImage(sign, -sign.width * S / 4, -8, sign.width * S / 2, sign.height * S / 2); X.restore();      // sways a little
 }
-let last = performance.now();
+let last = performance.now(), frames = 0;
 function frame(now) {
   const dt = Math.min(.1, (now - last) / 1000), t = pal(); last = now; X.imageSmoothingEnabled = false; X.drawImage(bg, 0, 0, 1920, 1080);
-  if (!t.stars || t.clouds) for (let i = 0; i < (wx ? 8 : 4); i++) { const x = ((now / (90 + i * 22) + i * 137) % 580) - 70, y = 16 + (i * 29) % 52; const q = t.clouds || (theme === "eve" ? "#f3b3a0" : "#ffffff"); X.globalAlpha = .85; R(q, x, y + 4, 46, 7); R(q, x + 8, y, 24, 6); R(q, x + 18, y - 4, 12, 5); X.globalAlpha = 1; }
+  if (!t.closed && (!t.stars || t.clouds)) for (let i = 0; i < (wx ? 8 : 4); i++) { const x = ((now / (90 + i * 22) + i * 137) % 580) - 70, y = 16 + (i * 29) % 52; const q = t.clouds || (theme === "eve" ? "#f3b3a0" : "#ffffff"); X.globalAlpha = .85; R(q, x, y + 4, 46, 7); R(q, x + 8, y, 24, 6); R(q, x + 18, y - 4, 12, 5); X.globalAlpha = 1; }
   if (t.spooky) for (let i = 0; i < 6; i++) { const x = ((now / (26 + i * 5) + i * 97) % 540) - 30, y = 36 + i * 9 + Math.sin(now / 400 + i) * 6, u = Math.sin(now / 90 + i) > 0 ? -2 : 1; R("#0d0716", x, y, 3, 3); R("#0d0716", x - 4, y + u, 4, 2); R("#0d0716", x + 3, y + u, 4, 2); }
   for (let i = 0; i < 9; i++) { const y = POND.y - 15 + i * 4, w = POND.rx * Math.sqrt(Math.max(0, 1 - ((y - POND.y) / POND.ry) ** 2)) - 14, x = POND.x + Math.sin(now / 1300 + i * 2) * w * .6; if (w > 4) { X.globalAlpha = .7; R(t.water[1], x - 5, y, 10, 1); X.globalAlpha = 1; } }
-  crew.forEach(c => think(c, dt));
-  const list = [...props.map(p => ({ y: p.y, d: () => { X.drawImage(p.img, (p.x - p.img.width / 2) * S, (p.y - p.img.height) * S, p.img.width * S, p.img.height * S); } })), ...crew.map(c => ({ y: c.y, d: () => drawCritter(c, now) })),
+  frames++; crew.forEach(c => { think(c, dt); stepPrints(c, dt); }); for (let i = crew.length - 1; i >= 0; i--) if (crew[i].gone) crew.splice(i, 1);
+  drawPrints(dt, now);
+  const list = [...props.map(p => ({ y: p.y, d: () => { X.drawImage(p.img, (p.x - p.img.width / 2) * S, (p.y - p.img.height) * S, p.img.width * S, p.img.height * S); } })), ...crew.map(c => ({ y: c.y, d: () => { if (c.toy === "kite") drawKite(c, now); drawCritter(c, now); if (c.toy === "ball") drawBall(c, now); } })),
     { y: FIRE.y, d: () => { R("#6f6a78", FIRE.x - 11, FIRE.y - 2, 22, 4); R("#8d8896", FIRE.x - 10, FIRE.y - 3, 4, 3); R("#8d8896", FIRE.x + 5, FIRE.y - 3, 4, 3); R("#5a3a28", FIRE.x - 7, FIRE.y - 5, 14, 3); if (t.fire) {                                            // calm fire: the flames sway slowly, tall in the middle, and a spark rises now and then
       for (let i = 0; i < 7; i++) { const h = Math.round((11 - Math.abs(i - 3) * 2.6) * (.84 + .16 * Math.sin(now / 620 + i * 1.3)) + Math.sin(now / 980 + i * 2.1) * .9); if (h > 0) { R(t.spooky ? "#7be04a" : "#f2642e", FIRE.x - 7 + i * 2, FIRE.y - 4 - h, 2, h); const k = Math.round(h * .55); if (i > 0 && i < 6 && k > 0) R(t.spooky ? "#d8ff9a" : "#ffd25a", FIRE.x - 7 + i * 2, FIRE.y - 4 - k, 2, k); } }
       for (let i = 0; i < 3; i++) { const p = (now / 4200 + i / 3) % 1; X.globalAlpha = .8 * (1 - p); R(t.spooky ? "#b6f58a" : "#ffb35c", FIRE.x + Math.sin(p * 5 + i * 2) * 4, FIRE.y - 12 - p * 24, 1, 1); X.globalAlpha = 1; } } } }].sort((a, b) => a.y - b.y);
@@ -205,7 +384,13 @@ function frame(now) {
   if (t.fire) light(FIRE.x * S, (FIRE.y - 8) * S, 330 + Math.sin(now / 1100) * 9, t.spooky ? "#5fbf3a" : "#ff8a3a", .42);
   props.filter(p => p.lit).forEach((p, i) => light(p.x * S, (p.y - 8) * S, 110 + Math.sin(now / 900 + i) * 6, "#ff9a2e", .5));
   for (let i = 0; i < (t.flies || 0); i++) { const x = (W / 2 + Math.sin(now / 5200 + i * 2.4) * 210 + Math.sin(now / 1700 + i) * 18) * S, y = (190 + Math.sin(now / 3900 + i * 1.7) * 55) * S, a = .5 + .5 * Math.sin(now / 520 + i * 2); light(x, y, 34, t.spooky ? "#b48cff" : "#e9ff8a", a * .8); X.globalAlpha = a; X.fillStyle = t.spooky ? "#e0c8ff" : "#faffc8"; X.fillRect(x - 3, y - 3, 6, 6); X.globalAlpha = 1; }
-  if (theme === "day" && !wx) for (let i = 0; i < 4; i++) { const x = W / 2 + Math.sin(now / 4300 + i * 2) * 190, y = 180 + Math.sin(now / 2100 + i * 3) * 40, f = Math.sin(now / 80 + i) > 0, q = ["#ff9ad0", "#ffe27a", "#9fdcff", "#fff"][i]; R(q, x - (f ? 3 : 1), y, f ? 3 : 1, 3); R(q, x + 1, y, f ? 3 : 1, 3); R("#3a2a3a", x, y, 1, 3); }
+  if (t.comets) for (let i = 0; i < 3; i++) { const p = (now / (5200 + i * 1700) + i * .37) % 1; if (p < .22) { const x = (90 + i * 150 + p * 520) * S, y = (6 + i * 12 + p * 230) * S; X.globalAlpha = 1 - p / .22; X.strokeStyle = "#fff6d0"; X.lineWidth = 5; X.beginPath(); X.moveTo(x, y); X.lineTo(x - 130, y - 58); X.stroke(); X.globalAlpha = 1; light(x, y, 60, "#ffe9a0", .8); } }
+  if (t.lava) for (let i = 0; i < 9; i++) { const p = (now / 9000 + i / 9) % 1, k = 4 + p * 15; X.globalAlpha = .5 * (1 - p); disc2(i % 2 ? "#4a2a33" : "#5d353a", 96 + p * 46 + Math.sin(i * 2 + p * 5) * 5, 36 - p * 44, k); X.globalAlpha = 1; }      // smoke
+  if (t.lava) for (let i = 0; i < 4; i++) { const p = (now / 1900 + i * .27) % 1, x = POND.x - 30 + (i * 23 + (now / 1900 + i * .27 | 0) * 17) % 62, y = POND.y - 8 + i * 5; if (p < .7) { R(LAVA[3], x - 1, y - 1, 3 + (p > .35), 2); R(LAVA[4], x, y - 2, 1, 1); } else R(LAVA[4], x + (p * 20 % 3), y - 3 - (p - .7) * 18, 1, 1); }                                // bubbles
+  if (t.lava) light(96 * S, 40 * S, 190 + Math.sin(now / 700) * 10, "#ff7a2a", .4);
+  if (t.plant === "crystal") props.forEach((p, i) => light(p.x * S, (p.y - 34) * S, 190 + Math.sin(now / 1500 + i) * 14, ["#38b6d8", "#9a68e0", "#ea6cb6"][i % 3], .24));
+  if (t.lava) light(POND.x * S, POND.y * S, 380 + Math.sin(now / 900) * 14, "#ff6a20", .45);
+  if (theme === "day" && !wx && !t.closed) for (let i = 0; i < 4; i++) { const x = W / 2 + Math.sin(now / 4300 + i * 2) * 190, y = 180 + Math.sin(now / 2100 + i * 3) * 40, f = Math.sin(now / 80 + i) > 0, q = ["#ff9ad0", "#ffe27a", "#9fdcff", "#fff"][i]; R(q, x - (f ? 3 : 1), y, f ? 3 : 1, 3); R(q, x + 1, y, f ? 3 : 1, 3); R("#3a2a3a", x, y, 1, 3); }
   drawWeather(dt);
   if (t.spooky) for (let i = 0; i < 7; i++) { X.globalAlpha = .07; X.fillStyle = "#d8c8f0"; X.beginPath(); X.ellipse(((now / (40 + i * 9) + i * 330) % 2500) - 300, 620 + i * 66, 330, 34, 0, 0, 7); X.fill(); X.globalAlpha = 1; }
   hearts = hearts.filter(h => (h.t += dt) < 1.6); X.textAlign = "center"; for (const h of hearts) { X.globalAlpha = 1 - h.t / 1.6; const x = h.x, y = h.y - h.t * 12, q = "#ff6f91"; R(q, x - 3, y, 3, 2); R(q, x + 1, y, 3, 2); R(q, x - 3, y + 2, 7, 1); R(q, x - 2, y + 3, 5, 1); R(q, x - 1, y + 4, 3, 1); R(q, x, y + 5, 1, 1); X.globalAlpha = 1; }
@@ -213,28 +398,33 @@ function frame(now) {
   requestAnimationFrame(frame); }
 if (DEMO) {
   (CREW.length ? CREW : [["Elundef", "salamander", "water"], ["majus_nuss", "hamster", "light"], ["m4rlonvb", "crystal_golem", "water"], ["huyderhuy", "dragon", ""], ["emibks", "gremlin", ""], ["lonosgames", "duck", "ice"], ["Kevin", "snail", "nature", "tiny"], ["Mia", "fox", "shiny"]]).forEach(c => join(...c));
-  document.getElementById("bar").innerHTML = Object.entries(T).map(([k, t]) => `<button data-t="${k}">${t.name}</button>`).join("") + `<span style="width:14px"></span>` +
+  document.getElementById("bar").innerHTML = [["", "🌳 Meadow"], ["snow", "🏔️ Snow"], ["beach", "🏖️ Beach"], ["cave", "💎 Cave"], ["volcano", "🌋 Volcano"], ["starfall", "🌌 Starfall"]].map(([k, n]) => `<button data-p="${k}">${n}</button>`).join("") + `<span style="width:14px"></span>` + Object.entries(T).map(([k, t]) => `<button data-t="${k}">${t.name}</button>`).join("") + `<span style="width:14px"></span>` +
     [["", "✖️ No weather"], ["rain", "🌧️ Rain"], ["snow", "🌨️ Snow"], ["thunder", "⛈️ Thunder"]].map(([k, n]) => `<button data-w="${k}">${n}</button>`).join("") + `<span style="width:14px"></span>` + [["", "✖️ No sign"], ["start", "Start"], ["brb", "BRB"], ["pause", "Pause"], ["bye", "Bye"]].map(([k, n]) => `<button data-s="${k}">${n}</button>`).join("");
-  document.getElementById("bar").onclick = e => { const b = e.target.closest("button"); if (b) { if (b.dataset.t) theme = b.dataset.t; else if (b.dataset.s !== undefined) signKey = b.dataset.s; else wx = b.dataset.w; build(); } };
+  document.getElementById("bar").onclick = e => { const b = e.target.closest("button"); if (b) { if (b.dataset.p !== undefined) placeKey = b.dataset.p; else if (b.dataset.t) theme = b.dataset.t; else if (b.dataset.s !== undefined) signKey = b.dataset.s; else wx = b.dataset.w; build(); } };
 } else {
   let wxUntil = 0;
   const setWx = w => { const k = w ? w.kind : ""; wxUntil = w ? Date.now() + w.secs * 1000 : 0; if (k !== wx) { wx = k; build(); } };
-  const who = d => d && d.user && d.species && join(d.user, d.species, d.element || (d.shiny ? "shiny" : ""), d.mods);
+  const who = d => d && d.user && d.species && join(d.user, d.species, d.element || (d.shiny ? "shiny" : ""), d.mods, d.tag, d.toy, d.steps);
   const handle = d => {
-    if (d.critters === "parade") { (d.list || []).forEach(who); setWx(d.weather); }
+    if (d.habitat !== undefined && (d.critters === "parade" || d.critters === "here" || d.critters === "habitat") && d.habitat !== habitat) { habitat = d.habitat; if (placeKey === "auto") build(); }
+    if (d.critters === "parade" || d.critters === "here") { (d.list || []).forEach(who); setWx(d.weather); }
     else if (d.critters === "weather") setWx(d.info);
     else if (d.critters === "walker") who(d.walker);
     else if (d.critters === "buddy") who(d);
   };
   const connect = () => {
     const ws = new WebSocket("ws://" + (Q.get("ws") || "127.0.0.1:8080") + "/");
-    ws.onopen = () => ws.send(JSON.stringify({ request: "Subscribe", id: "critters-meadow", events: { General: ["Custom"] } }));
+    ws.onopen = () => {
+      ws.send(JSON.stringify({ request: "Subscribe", id: "critters-meadow", events: { General: ["Custom"] } }));
+      const ask = () => ws.readyState === 1 ? ws.send(JSON.stringify({ request: "DoAction", id: "critters-here", action: { name: Q.get("action") || "Critters" }, args: { critterMeadow: "1" } })) : clearInterval(tm), tm = setInterval(ask, 120000);      // who played before this scene was opened? Asked again every 2 minutes, so quiet players stay
+      setTimeout(ask, 300);
+    };
     ws.onmessage = m => { let d; try { d = JSON.parse(m.data); } catch { return; } d = d && d.data && d.data.critters ? d.data : d; if (d && d.critters) handle(d); };
     ws.onclose = () => setTimeout(connect, 3000);
   };
-  connect(); window.critterMeadow = handle;
+  connect(); window.critterMeadow = handle; loadWild(); setInterval(wildTick, 400);
   setInterval(() => {                                                   // left chat 6 minutes ago, weather over, time of day
-    for (let i = crew.length - 1; i >= 0; i--) if (Date.now() - crew[i].seen > 360000) { crew.forEach(o => { if (o.pal === crew[i]) { o.pal = null; o.st = "idle"; } }); crew.splice(i, 1); }
+    for (let i = crew.length - 1; i >= 0; i--) if (!isWild(crew[i]) && Date.now() - crew[i].seen > 360000) { crew.forEach(o => { if (o.pal === crew[i]) { o.pal = null; o.st = "idle"; } }); crew.splice(i, 1); }
     if (wx && Date.now() > wxUntil) setWx(null);
     if (!T[Q.get("t")] && byClock() !== theme) { theme = byClock(); build(); }
   }, 5000);
