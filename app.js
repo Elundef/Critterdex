@@ -213,6 +213,8 @@ function header() {
   document.querySelector('[data-nav][href="#stats"]').textContent = "📊 " + t("stats");
   document.querySelector('[data-nav][href="#perks"]').textContent = "🎁 " + t("perks");
   document.querySelector('[data-nav][href="#duels"]').textContent = "⚔️ " + t("duelsTab");
+  const shopNav = document.querySelector('[data-nav][href="#shop"]');
+  if (shopNav) shopNav.textContent = "🛍️ " + "Shop";
   document.querySelector('[data-nav][href="#rare"]').textContent = "🍀 " + t("rareTab");
   document.querySelector('[data-nav][href="#db"]').textContent = "🔎 " + L("Database", "Datenbank");
   const habNav = document.querySelector('[data-nav][href="#habitats"]');
@@ -378,9 +380,9 @@ function route() {
   }
   closePop();
   if (location.hash === "#odds") history.replaceState(null, "", "#habitats");
-  const tab = ["#stats", "#perks", "#duels", "#rare", "#habitats", "#howto", "#db", "#recap"].includes(location.hash) ? location.hash : /^#recap=/.test(location.hash) ? "#recap" : m ? "-" : "#";
+  const tab = ["#stats", "#perks", "#duels", "#shop", "#rare", "#habitats", "#howto", "#db", "#recap"].includes(location.hash) ? location.hash : /^#recap=/.test(location.hash) ? "#recap" : m ? "-" : "#";
   if (m) showPlayer(decodeURIComponent(m[1])); else if (tab === "#stats") showStats(); else if (tab === "#perks") showPerks();
-  else if (tab === "#duels") showDuels(); else if (tab === "#rare") showRare(); else if (tab === "#habitats") showHabitats(); else if (tab === "#howto") showHowto(); else if (tab === "#db") showDb(); else if (tab === "#recap") showRecap(); else showHome();
+  else if (tab === "#duels") showDuels(); else if (tab === "#shop") showShop(); else if (tab === "#rare") showRare(); else if (tab === "#habitats") showHabitats(); else if (tab === "#howto") showHowto(); else if (tab === "#db") showDb(); else if (tab === "#recap") showRecap(); else showHome();
   document.querySelectorAll("[data-nav]").forEach(a => a.classList.toggle("on", a.getAttribute("href") === tab));
   window.scrollTo(0, 0);
 }
@@ -417,7 +419,6 @@ const CMD_GROUPS = [
     ["!buy gold", "coloured name tag, here and on stream: 750 a colour, Gold 1,500, Galaxy 2,500, Rainbow 4,000 (!nametag to change)", "buntes Namensschild, hier und im Stream: Farben 750, Gold 1.500, Galaxie 2.500, Regenbogen 4.000 (!kaufen gold, wechseln mit !namensschild)"],
     ["!buy ball", "a toy for your buddy in the meadow on stream: ball 2,000, kite 3,000", "ein Spielzeug für deinen Buddy auf der Wiese im Stream: Ball 2.000, Drachen 3.000 (!kaufen ball)"],
     ["!buy stars", "footprints your buddy leaves in the meadow: flowers 750, frost 750, stars 1,250", "Spuren, die dein Buddy auf der Wiese hinterlässt: Blumen 750, Frost 750, Sterne 1.250 (!kaufen sterne)"],
-    ["!buy snow", "a background for the showcase on your profile: snow, cave or volcano 1,500, starfall 2,000", "ein Hintergrund für die Vitrine auf deinem Profil: Schnee, Höhle oder Vulkan 1.500, Sternenfall 2.000 (!kaufen schnee)"],
     ["!wear kite", "put one of your things on or away", "eins deiner Sachen nehmen oder wegpacken (!tragen drachen)"]]],
   ["⚙️", "Settings & more", "Einstellungen & mehr", [
     ["!critterslanguage DE", "the game answers you in German (EN = English)", "das Spiel antwortet dir auf Deutsch (EN = Englisch)"],
@@ -444,7 +445,6 @@ function showHowto() {
   const nEl = Object.keys(META.elements).length;
   const groups = CMD_GROUPS.map(([icon, en, de, list]) => `<div class="board cmdgroup"><h3>${icon} ${L(en, de)}</h3><ul class="cmds">${
     list.map(([c, e, d]) => `<li><code>${esc(LANG === "de" ? c.replace("!look cat fire", "!aussehen katze feuer") : c)}</code><span>${esc(L(e, d))}</span></li>`).join("")}</ul></div>`).join("");
-  const shop = SHOP.map(([k, n, e, d]) => `<li><b>${esc(TXT[LANG].items[k] || k)}</b><span>${esc(L(e, d))}</span><em>🍓 ${fmt(n)}</em></li>`).join("");
   const steps = [
     [L("Type <code>!explore</code> in chat.", "Tippe <code>!explore</code> in den Chat."), L("You find a critter from the current habitat. Your very first explore of a stream finds two.", "Du findest einen Critter aus dem aktuellen Lebensraum. Die erste Erkundung eines Streams findet zwei.")],
     [L("Wait 5 minutes, explore again.", "5 Minuten warten, wieder erkunden."), L("Every 45 minutes the habitat changes and other critters live there.", "Alle 45 Minuten wechselt der Lebensraum, und dort leben andere Critter.")],
@@ -462,8 +462,8 @@ function showHowto() {
     <ol class="steps">${steps.map(([a, b]) => `<li><b>${a}</b><span>${b}</span></li>`).join("")}</ol>
     <h2>💬 ${L("Commands", "Befehle")} <small>${L("type them in Twitch chat", "im Twitch-Chat tippen")}</small></h2>
     <div class="cmdgrid">${groups}</div>
-    <h2>🍓 ${L("Strawberry shop", "Erdbeer-Shop")} <small>${L("channel point rewards", "Kanalpunkte-Belohnungen")}</small></h2>
-    <div class="board"><ul class="shop">${shop}</ul></div>
+    <h2>🛍️ ${"Shop"}</h2>
+    <div class="board"><p class="hint" style="margin:0">${L("Name tags, toys and footprints for Stardust ✨, and extras for strawberries 🍓.", "Namensschilder, Spielzeug und Spuren für Sternenstaub ✨, und Extras für Erdbeeren 🍓.")} <a href="#shop">${L("See everything in the shop →", "Alles im Shop ansehen →")}</a></p></div>
     <h2>📌 ${L("Good to know", "Gut zu wissen")}</h2>
     <div class="board"><ul class="facts">
       <li>✨ ${L("1 in 256 critters is shiny, for every critter alike.", "1 von 256 Crittern ist shiny, für jeden Critter gleich.")}</li>
@@ -476,6 +476,85 @@ function showHowto() {
       <li>🎅 ${L("Christmas: from 1 to 31 December, 1 in 16 critters you find wears a Santa hat. 1 in 64 gets a rare blue, pink or cyan hat instead.", "Weihnachten: vom 1. bis 31. Dezember trägt 1 von 16 gefundenen Crittern eine Weihnachtsmütze. 1 von 64 bekommt stattdessen eine seltene blaue, pinke oder türkise Mütze.")}</li>
       <li>❓ ${L("And sometimes… a critter just looks different. Nobody knows how often. Some say there is something very, very special out there.", "Und manchmal… sieht ein Critter einfach anders aus. Niemand weiß, wie oft. Manche sagen, da draußen gibt es etwas ganz, ganz Besonderes.")}</li>
     </ul></div>`;
+}
+
+// ------------------------------------------------------------------ 🛍️ the shop page. Items and prices come from the game code (META.shop: [id, price, en, de, kind, icon])
+const SHOP_BUDDY = { ball: "cat", kite: "fox", flowers: "rabbit", frost: "penguin", stars: "red_panda" };
+function strawberryShop() {
+  const it = TXT[LANG].items;
+  return `<h2>🍓 ${L("Strawberry shop", "Erdbeer-Shop")} <small>${L("channel point rewards", "Kanalpunkte-Belohnungen")}</small></h2>
+    <div class="board"><ul class="shop">${SHOP.map(([k, p, en, de]) => `<li><b>${esc(it[k] || k)}</b><span>${esc(L(en, de))}</span><em>🍓 ${fmt(p)}</em></li>`).join("")}</ul></div>`;
+}
+function showShop() {
+  const items = (META.shop || []).map(([id, price, en, de, kind, icon]) => ({ id, price, name: L(en, de), word: LANG === "de" ? de.toLowerCase() : id, kind, icon }));
+  const buy = L("!buy", "!kaufen");
+  const card = (x, pic) => `<div class="sitem">${pic}<div class="sitem-b"><b>${x.icon ? x.icon + " " : ""}${esc(x.name)}</b><em>${fmt(x.price)} ✨</em>
+    <code>${buy} ${esc(x.word)}</code><button class="copy" data-copy="${buy} ${esc(x.word)}">${t("copy")}</button></div></div>`;
+  const pics = {
+    tag: x => `<div class="stag"><span class="nt nt-${x.id}">${L("YourName", "DeinName")}</span></div>`,
+    toy: x => `<canvas class="sscene" data-scene="${x.id}" width="360" height="240"></canvas>`,
+    steps: x => `<canvas class="sscene" data-scene="${x.id}" width="360" height="240"></canvas>` };
+  const part = (kind, icon, title, note) => `<h2>${icon} ${title}</h2><p class="howto-note">${note}</p>
+    <div class="sgrid sgrid-${kind}">${items.filter(x => x.kind === kind).map(x => card(x, pics[kind](x))).join("")}</div>`;
+  $("#app").innerHTML = `<section class="hero shophero"><div><h1>🛍️ ${L("Stardust shop", "Sternenstaub-Shop")}</h1>
+      <p>${L("Spend your Stardust ✨ on something pretty. Everything here is just for looks: no bonus, no better odds.", "Gib deinen Sternenstaub ✨ für etwas Schönes aus. Alles hier ist nur fürs Aussehen: kein Bonus, keine besseren Chancen.")}</p>
+      <p>${L("You get Stardust with every <code>!explore</code>. Type the command in Twitch chat to buy. <code>!shop</code> shows how much you have.", "Sternenstaub bekommst du mit jedem <code>!explore</code>. Zum Kaufen tippst du den Befehl im Twitch-Chat. <code>!shop</code> zeigt, wie viel du hast.")}</p></div></section>
+    ${part("tag", "🏷️", L("Name tags", "Namensschilder"), L("Your name in colour, on this website and in the meadow on stream. Change it with <code>!nametag gold</code>, or <code>!nametag off</code>.", "Dein Name in Farbe, auf dieser Webseite und auf der Wiese im Stream. Wechseln mit <code>!namensschild gold</code> oder <code>!namensschild aus</code>."))}
+    ${part("toy", "🪁", L("Toys", "Spielzeug"), L("Your buddy plays with it in the meadow on stream.", "Dein Buddy spielt damit auf der Wiese im Stream."))}
+    ${part("steps", "👣", L("Footprints", "Spuren"), L("Your buddy leaves them behind in the meadow on stream.", "Dein Buddy hinterlässt sie auf der Wiese im Stream."))}
+    <p class="howto-note">${L("You keep everything you buy. Put things on or away with <code>!wear kite</code>, one of each kind at a time.", "Alles Gekaufte gehört dir für immer. Mit <code>!tragen drachen</code> nimmst du etwas oder packst es weg, von jeder Art eins.")}</p>
+    ${strawberryShop()}`;
+  $("#app").querySelectorAll("[data-copy]").forEach(b => b.onclick = async () => {
+    try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = t("copied"); setTimeout(() => b.textContent = t("copy"), 1500); } catch { /* no clipboard */ }
+  });
+  $("#app").querySelectorAll("[data-scene]").forEach(shopScene);
+}
+// little meadow scenes (120x80 pixels, drawn 3x): the same toys and footprints as in meadow.src.html
+const TOY_COL = { o: "#2a1f3a", w: "#ffffff", r: "#ff6b6b", b: "#5aa9ff", y: "#ffd35c", g: "#6fd06a" };
+const TOY_BALL = ["..ooooo..", ".owwrrwo.", "owwrrrbbo", "owwrrbbbo", "oyywwbbbo", "oyyywwggo", "oyyywgggo", ".oywgggo.", "..ooooo.."];
+const TOY_KITE = ["....o....", "...oro...", "..orryo..", ".orrryyo.", "orrrryyyo", "obbbbgggo", ".obbbggo.", "..obbgo..", "...obo...", "....o...."];
+const STEP_COL = { flowers: [["#ff9ad0", "#ffe27a"], ["#ffffff", "#ffd35c"], ["#b9a2ff", "#fff3b0"]], stars: [["#ffd35c", "#fffbe0"], ["#fff3b0", "#ffffff"]], frost: [["#bfeaff", "#ffffff"], ["#8fd0f5", "#e6f8ff"]] };
+function shopScene(cv) {
+  const kind = cv.dataset.scene, X = cv.getContext("2d"), S = 3, W = 120, G = 68, im = new Image(), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const R = (c, x, y, w, h) => { X.fillStyle = c; X.fillRect(Math.round(x) * S, Math.round(y) * S, w * S, h * S); };
+  const grid = (rows, x, y, turn) => rows.forEach((row, j) => [...row].forEach((h, i) => { if (!TOY_COL[h]) return; let a = i, b = j; for (let k = 0; k < turn; k++) [a, b] = [8 - b, a]; R(TOY_COL[h], x + a, y + b, 1, 1); }));
+  const prints = [], walks = !!STEP_COL[kind];
+  let x = walks ? 24 : kind === "kite" ? 78 : 50, dir = 1, last = x, side = false, then = 0;
+  const step = dt => {
+    x += dir * 15 * dt; if (x > 100) dir = -1; else if (x < 20) dir = 1;
+    if (Math.abs(x - last) > 8) { side = !side; last = x; const p = STEP_COL[kind]; prints.push({ q: p[Math.random() * p.length | 0], x, y: G + (side ? 3 : -1), t: 0 }); }
+    prints.forEach(p => p.t += dt); while (prints.length && prints[0].t > 9) prints.shift();
+  };
+  const draw = now => {
+    X.imageSmoothingEnabled = false;
+    R("#2b2550", 0, 0, W, 80); R("#332c5e", 0, 24, W, 30); R("#3b5a4c", 0, 46, W, 34); R("#46694f", 0, 50, W, 30);
+    for (let i = 0; i < 12; i++) R("#8f86c9", (i * 37 + 9) % W, (i * 13 + 4) % 38, 1, 1);
+    for (let i = 0; i < 16; i++) R("#5b8260", (i * 29 + 5) % W, 53 + (i * 11) % 25, 1, 2);
+    for (const p of prints) {
+      const [a, b] = p.q; X.globalAlpha = Math.max(0, Math.min(1, p.t * 4, (9 - p.t) / 3));
+      if (kind === "flowers") { R("#8fe07a", p.x, p.y + 1, 1, 2); R(a, p.x - 1, p.y - 1, 3, 1); R(a, p.x, p.y - 2, 1, 3); R(b, p.x, p.y - 1, 1, 1); }
+      else if (kind === "stars") { const big = Math.sin(now / 260 + p.x * 3) > .2 ? 2 : 1; R(a, p.x - big, p.y, big * 2 + 1, 1); R(a, p.x, p.y - big, 1, big * 2 + 1); R(b, p.x, p.y, 1, 1); }
+      else { R(a, p.x - 2, p.y, 5, 1); R(a, p.x, p.y - 2, 1, 5); for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) R(b, p.x + i, p.y + j, 1, 1); }
+    }
+    X.globalAlpha = 1;
+    if (kind === "kite") {
+      const s = now / 900, kx = x - 40 + Math.sin(s) * 4, ky = 16 + Math.sin(s * 1.7) * 3, hx = x - 8, hy = G - 14;
+      X.globalAlpha = .75; for (let i = 0; i <= 40; i++) { const p = i / 40; R("#f4efff", hx + (kx - hx) * p, hy + (ky + 5 - hy) * p + Math.sin(p * Math.PI) * 6, 1, 1); } X.globalAlpha = 1;
+      for (let i = 1; i < 5; i++) { const tx = kx - i * 2.2 + Math.sin(s * 2.4 - i) * 2, ty = ky + 4 + i * 4; R(["#ff6b6b", "#ffd35c", "#6fd06a", "#5aa9ff"][i - 1], tx - 1, ty, 3, 1); R("#2a1f3a", tx, ty + 1, 1, 2); }
+      grid(TOY_KITE, Math.round(kx) - 4, Math.round(ky) - 5, 0);
+    }
+    X.fillStyle = "rgba(0,0,0,.25)"; X.beginPath(); X.ellipse(x * S, G * S, 33, 7, 0, 0, 7); X.fill();
+    const f = (now / (walks ? 220 : 340) | 0) % 8, fw = im.width / 8;
+    X.save(); X.translate(Math.round(x * S), G * S + 3); X.scale(dir, 1); X.drawImage(im, f * fw, 0, fw, fw, -48, -96, 96, 96); X.restore();
+    if (kind === "ball") {
+      const up = Math.abs(Math.sin(now / 420)) * 17, bx = x + 24;
+      X.fillStyle = "rgba(0,0,0,.25)"; X.beginPath(); X.ellipse(bx * S, G * S + 3, 15 - up * .4, 4, 0, 0, 7); X.fill();
+      grid(TOY_BALL, Math.round(bx) - 4, Math.round(G - 8 - up), (now / 420 | 0) % 4);
+    }
+  };
+  const tick = now => { if (!cv.isConnected) return; const dt = Math.min(.1, (now - then) / 1000); then = now; if (walks) step(dt); draw(now); requestAnimationFrame(tick); };
+  im.onload = () => { if (walks) for (let i = 0; i < 90; i++) step(.06); if (still) draw(700); else { then = performance.now(); requestAnimationFrame(tick); } };
+  im.src = `sprites/${SPECIES[SHOP_BUDDY[kind]] ? SHOP_BUDDY[kind] : "fox"}.png`;
 }
 
 function showHome() {
@@ -623,10 +702,8 @@ function titleLine(p) {
   return a ? `<div class="ptitle" title="${esc(L(a[4], a[5]))}">${a[1]} ${esc(L(a[2], a[3]))}</div>` : "";
 }
 function showcase(p) {
-  const bg = ["snow", "cave", "volcano", "starfall"].includes(p.bg) ? p.bg : "";                       // 🏔️ bought in the Stardust shop
-  let mine = (p.show || []).map(n => p.list.find(c => c.num === n)).filter(Boolean);
-  if (!mine.length && bg) mine = p.list.filter(c => c.num === p.buddy).concat(p.list.slice(-1)).slice(0, 1);      // a background but no showcase yet: the buddy stands there
-  return mine.length ? `<h2>🖼️ ${L("Showcase", "Vitrine")}</h2><div class="vitrine${bg ? ` vit-bg" style="background-image:url(bg/${bg}.png)` : ""}">${mine.map(c => `<div class="vit${c.shiny ? " vit-s" : SPECIES[c.species].rarity === "legendary" ? " vit-l" : ""}">
+  const mine = (p.show || []).map(n => p.list.find(c => c.num === n)).filter(Boolean);
+  return mine.length ? `<h2>🖼️ ${L("Showcase", "Vitrine")}</h2><div class="vitrine">${mine.map(c => `<div class="vit${c.shiny ? " vit-s" : SPECIES[c.species].rarity === "legendary" ? " vit-l" : ""}">
     ${sprite(c.species, variantOf(c), { scale: 5, shiny: c.shiny, xmas: c.xmas, mod: c.mods })}<b>${esc(critterName(c))}</b>${c.nick ? `<i>“${esc(c.nick)}”</i>` : ""}<small>#${c.num} · ${esc(L("found by", "gefunden von"))} ${esc(c.finder)}</small></div>`).join("")}</div>` : "";
 }
 function shopLine(p) {

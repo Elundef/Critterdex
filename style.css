@@ -654,5 +654,15 @@ button.tile.open { border-color: var(--accent); }
 .vit { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 12px; text-align: center; border: 1px solid #4a3f70; border-radius: 16px; background: radial-gradient(circle at 50% 35%, #3d3266, #251f3d 75%); }
 .vit-s, .vit-l { border-color: #ffd166; box-shadow: 0 0 18px rgba(255, 209, 102, .18); } .vit i { color: #ffd27a; } .vit small { color: var(--dim); }
 .bountytag { border-color: #c9a36a; }
-.vit-bg { padding: 26px 22px; border-radius: 18px; border: 1px solid #4a3f70; background-size: cover; background-position: center bottom; image-rendering: pixelated; justify-content: center; min-height: 300px; align-items: end; }
-.vit-bg .vit { background: rgba(28, 22, 50, .72); box-shadow: 0 8px 22px rgba(0, 0, 0, .35); }
+
+/* 🛍️ shop page */
+.shophero { grid-template-columns: 1fr; }
+.sgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+.sgrid-tag { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+.sitem { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+.sitem-b { display: grid; grid-template-columns: 1fr auto; gap: 8px 10px; align-items: center; padding: 11px 13px 13px; }
+.sitem-b em { font-style: normal; font-weight: 700; color: var(--shiny); white-space: nowrap; }
+.sitem-b code { justify-self: start; }
+.sitem .copy { font: inherit; font-size: 12px; padding: 3px 10px; border-radius: 8px; border: 0; cursor: pointer; background: #7fc4ff; color: #1a1430; font-weight: 700; }
+.stag { height: 84px; display: grid; place-items: center; font-size: 25px; background: var(--panel2); }
+.sscene { display: block; width: 100%; aspect-ratio: 3 / 2; image-rendering: pixelated; }
