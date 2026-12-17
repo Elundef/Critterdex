@@ -24,7 +24,7 @@
   @keyframes bump { 40% { transform: scale(1.08); } }
 
   .spr { --s: 2; --row: 0; width: calc(32px * var(--s)); height: calc(32px * var(--s)); image-rendering: pixelated; flex: none;
-    background-repeat: no-repeat; background-size: calc(256px * var(--s)) calc(32px * var(--s) * 12);
+    background-repeat: no-repeat; background-size: calc(256px * var(--s)) calc(32px * var(--s) * 22);
     background-position-y: calc(-32px * var(--s) * var(--row)); animation: walk 1.76s steps(8) infinite; }
   @keyframes walk { from { background-position-x: 0; } to { background-position-x: calc(-256px * var(--s)); } }
   .glow { filter: drop-shadow(0 0 3px var(--g)) drop-shadow(0 0 8px var(--g)); }
@@ -50,15 +50,16 @@
 <div id="b" class="banner"><div id="spr"></div><div class="text" id="text"></div></div>
 <script>
 const Q = new URLSearchParams(location.search);
-const ROWS = ["normal", "shiny", "fire", "water", "nature", "flower", "ice", "storm", "crystal", "light", "shadow", "cosmic"];
+const ROWS = ["normal", "shiny", "fire", "water", "nature", "flower", "ice", "storm", "crystal", "light", "shadow", "cosmic", ...["fire","water","nature","flower","ice","storm","crystal","light","shadow","cosmic"].map(e => "shiny_" + e)];   // shiny + element rows come last
 const GLOW = { ice: "#9fdcff", fire: "#ff9a3c", shadow: "#8a5cc8", nature: "#9be07a", water: "#6fd0ff", storm: "#c8b8ff",
                light: "#fff2b0", crystal: "#7ff0e4", cosmic: "#6f7fff", flower: "#ffd1e3" };
+Object.assign(GLOW, { shiny_fire: "#7fc8ff", shiny_water: "#ff9ad0", shiny_nature: "#ffae5a", shiny_flower: "#ffe27a", shiny_ice: "#d0a8ff", shiny_storm: "#ff7a7a", shiny_crystal: "#ff7a96", shiny_light: "#e8f0ff", shiny_shadow: "#4fd0b0", shiny_cosmic: "#ffc85a" });
 const SITE = "elundef.github.io/Critterdex";
 const TXT = {
   en: { play: ["🐾 Critters", "type <span class='cmd'>!explore</span> to find critters"],
         hab: (h, s) => [h, s ? `new habitat in ${s}` : "current habitat"],
         swarm: (c, s) => [`🌀 ${c} swarm!`, `<span class='cmd'>!explore</span> now · ${s} left`],
-        weather: (k, s) => [{ rain: "🌧️ It's raining!", snow: "🌨️ It's snowing!", thunder: "⛈️ Thunderstorm!" }[k], `more ${{ rain: "💧 Water", snow: "❄️ Ice", thunder: "⚡ Storm" }[k]} critters · ${s} left`],
+        weather: (k, s) => [{ rain: "🌧️ It's raining!", snow: "🌨️ It's snowing!", thunder: "⛈️ Thunderstorm!", heat: "🌡️ Heatwave!", breeze: "🌬️ Warm breeze!", petals: "🌺 Petal wind!", diamond: "💠 Diamond dust!", rainbow: "🌈 Rainbow!", eclipse: "🌑 Eclipse!" }[k] || "🌦️ Weather!", `more ${{ rain: "💧 Water", snow: "❄️ Ice", thunder: "⚡ Storm", heat: "🔥 Fire", breeze: "🍃 Nature", petals: "🌸 Flower", diamond: "💎 Crystal", rainbow: "☀️ Light", eclipse: "🌙 Shadow" }[k] || ""} critters · ${s} left`],
         site: ["📖 Your Critterdex", `<span class='url'>${SITE}</span>`],
         shop: ["🍓 Critters shop", "<span class='straw'>strawberries</span> → lures, bait, Shiny Charm…"],
         tv: ["👀 See the critters in chat", "get the free <b>7TV</b> extension · 7tv.app"],
@@ -67,7 +68,7 @@ const TXT = {
   de: { play: ["🐾 Critters", "tippe <span class='cmd'>!explore</span> und finde Critter"],
         hab: (h, s) => [h, s ? `neuer Lebensraum in ${s}` : "aktueller Lebensraum"],
         swarm: (c, s) => [`🌀 ${c}-Schwarm!`, `jetzt <span class='cmd'>!explore</span> · noch ${s}`],
-        weather: (k, s) => [{ rain: "🌧️ Es regnet!", snow: "🌨️ Es schneit!", thunder: "⛈️ Gewitter!" }[k], `mehr ${{ rain: "💧 Wasser", snow: "❄️ Eis", thunder: "⚡ Sturm" }[k]}-Critter · noch ${s}`],
+        weather: (k, s) => [{ rain: "🌧️ Es regnet!", snow: "🌨️ Es schneit!", thunder: "⛈️ Gewitter!", heat: "🌡️ Hitzewelle!", breeze: "🌬️ Warmer Wind!", petals: "🌺 Blütenwind!", diamond: "💠 Diamantstaub!", rainbow: "🌈 Regenbogen!", eclipse: "🌑 Sonnenfinsternis!" }[k] || "🌦️ Wetter!", `mehr ${{ rain: "💧 Wasser", snow: "❄️ Eis", thunder: "⚡ Sturm", heat: "🔥 Feuer", breeze: "🍃 Natur", petals: "🌸 Blumen", diamond: "💎 Kristall", rainbow: "☀️ Licht", eclipse: "🌙 Schatten" }[k] || ""}-Critter · noch ${s}`],
         site: ["📖 Dein Critterdex", `<span class='url'>${SITE}</span>`],
         shop: ["🍓 Critters-Shop", "<span class='straw'>Erdbeeren</span> → Köder, Lockfutter, Glücksbringer…"],
         tv: ["👀 Critter-Emotes im Chat", "mit der kostenlosen <b>7TV</b>-Erweiterung · 7tv.app"],
@@ -85,11 +86,11 @@ const lang = () => mode === "both" ? (langTurn % 2 ? "de" : "en") : (TXT[mode] ?
 const CUTE = ["fox", "cat", "otter", "red_panda", "rabbit", "axolotl", "penguin", "hedgehog"];
 let cuteIdx = 0, shown = null, shownAt = 0;
 function setSprite(c) {
-  const v = c.element || (c.shiny ? "shiny" : "normal");
-  const g = GLOW[c.element] || "";                     // only elements glow (like on the website)
+  const v = c.element ? (c.shiny ? "shiny_" : "") + c.element : c.shiny ? "shiny" : "normal";
+  const g = GLOW[c.element && c.shiny ? "shiny_" + c.element : c.element] || "";                     // only elements glow (like on the website)
   document.getElementById("spr").innerHTML =
     `<div class="spr pop${g ? " glow" : ""}" style="--row:${Math.max(0, ROWS.indexOf(v))};${g ? `--g:${g};` : ""}` +
-    `background-image:url('sprites/${encodeURIComponent(c.species)}.png')"></div>`;
+    `background-image:url('sprites/${encodeURIComponent(c.species)}.png?r=${ROWS.length}')"></div>`;
 }
 function cute() { setSprite({ species: CUTE[cuteIdx++ % CUTE.length], element: "", shiny: false }); }
 cute();

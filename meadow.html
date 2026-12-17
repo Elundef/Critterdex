@@ -21,7 +21,8 @@ canvas{width:min(100vw,177.78vh);aspect-ratio:16/9;display:block;image-rendering
 const SPR = {}, CREW = [];
 const W = 480, H = 270, S = 4, cv = document.getElementById("c"), X = cv.getContext("2d");
 const GLOW = { ice:"#9fdcff", fire:"#ff9a3c", shadow:"#8a5cc8", nature:"#9be07a", water:"#6fd0ff", storm:"#c8b8ff", light:"#fff2b0", crystal:"#7ff0e4", cosmic:"#6f7fff", flower:"#ffd1e3", shiny:"#ffe27a" };
-const ROWS = ["normal","shiny","fire","water","nature","flower","ice","storm","crystal","light","shadow","cosmic"];
+Object.assign(GLOW, { shiny_fire: "#7fc8ff", shiny_water: "#ff9ad0", shiny_nature: "#ffae5a", shiny_flower: "#ffe27a", shiny_ice: "#d0a8ff", shiny_storm: "#ff7a7a", shiny_crystal: "#ff7a96", shiny_light: "#e8f0ff", shiny_shadow: "#4fd0b0", shiny_cosmic: "#ffc85a" });
+const ROWS = ["normal","shiny","fire","water","nature","flower","ice","storm","crystal","light","shadow","cosmic", ...["fire","water","nature","flower","ice","storm","crystal","light","shadow","cosmic"].map(e => "shiny_" + e)];   // shiny + element rows come last
 const T = {
   day:    { name:"☀️ Day", sky:["#6cc4ee","#8fd6f2","#b6e6f3","#dcf3ee"], far:"#8cc6b0", mid:"#68ad80", g:["#7cc45c","#6fb753","#63aa4c","#589d46"], leaf:["#2f7d4a","#3f9655","#58ad5f"], trunk:"#6b4a35", water:["#4aa3d8","#7cc7ea"], tint:null, orb:["#fff3b0","#ffe27a",390,38,13] },
   eve:    { name:"🌇 Evening", sky:["#4b3f7d","#9a5a8f","#e88a76","#ffc98a"], far:"#8b6a93", mid:"#6a6a86", g:["#7f9a54","#718c4d","#647f48","#577243"], leaf:["#3a5a48","#4d7050","#6d8654"], trunk:"#513a38", water:["#a5688f","#f0a07c"], tint:["#ff8a50",.12], orb:["#ffe3a0","#ffb35c",360,84,16], fire:1, flies:6 },
@@ -46,7 +47,7 @@ const HOME = { glacier_peak: "snow", coral_coast: "beach", crystal_caves: "cave"
 let habitat = "", placeKey = Q.get("place") || "";
 const place = () => PLACES[placeKey === "auto" ? HOME[habitat] : placeKey];
 const pal = () => {
-  const t = theme !== "day" || !wx ? T[theme] : wx === "snow" ? SNOWY : GREY, p = place();
+  const t = theme !== "day" || !wx ? T[theme] : wx === "snow" ? SNOWY : wx === "rain" || wx === "thunder" ? GREY : wx === "eclipse" ? { ...T.night, orb: null } : T.day, p = place();
   if (!p) return t;
   if (p.closed) return { ...p, clouds: null, name: t.name };
   const k = DUSK[theme], f = c => k ? mix(c, INK[theme], k) : c;
@@ -204,7 +205,7 @@ const crew = [];
 const spot = me => { let best = null, bd = -1; for (let i = 0; i < 40; i++) { const x = rnd(40, 440), y = rnd(160, 256); if (!free(x, y)) continue;
   const d = Math.min(999, Math.hypot(x - FIRE.x - 40, (y - FIRE.y - 8) * 1.6), ...crew.filter(o => o !== me).flatMap(o => [Math.hypot(x - o.x, (y - o.y) * 1.6), Math.hypot(x - o.tx, (y - o.ty) * 1.6)])); if (d > 66) return [x, y]; if (d > bd) { bd = d; best = [x, y]; } } return best; };
 function join(user, sp, el, mods, tag, toy, steps) {
-  if (!imgs[sp]) { imgs[sp] = new Image(); imgs[sp].src = `sprites/${encodeURIComponent(sp)}.png`; }
+  if (!imgs[sp]) { imgs[sp] = new Image(); imgs[sp].src = `sprites/${encodeURIComponent(sp)}.png?r=${ROWS.length}`; }
   const look = { sp, tag: tag || "", toy: toy || "", steps: steps || "", v: el || "normal", mods: mods || "", sc: /tiny/.test(mods) ? .6 : /giant/.test(mods) ? 1.4 : 1 }, old = crew.find(c => c.user === user);
   if (old) { old.seen = Date.now(); if (old.sp !== sp) { old.lazy = false; old.st = "idle"; old.t = 1; } Object.assign(old, look); return old; }
   if (crew.length >= MAX) { const w = crew.findIndex(isWild); if (w < 0 || user.startsWith("~")) return; crew.splice(w, 1); }
@@ -285,7 +286,7 @@ function tagFill(tag, x, w, now) {
   const o = now / 2600 % 1, g = X.createLinearGradient(x - w * o, 0, x - w * o + w * 2, 0); for (let k = 0; k < 2; k++) t.forEach((q, i) => g.addColorStop(Math.min(1, (k + i / (t.length - 1)) / 2), q)); return g;
 }
 function drawCritter(c, now) {
-  const im = imgs[c.sp]; if (!im || !im.width) return; const fw = im.width / 8, fh = im.height / 12, k = c.sc * S, big = fw / 32;
+  const im = imgs[c.sp]; if (!im || !im.width) return; const fw = im.width / 8, fh = im.height / ROWS.length, k = c.sc * S, big = fw / 32;
   const moving = c.st === "walk" || c.lazy, f = c.st === "sleep" ? 0 : ((now / (moving ? 220 : 340) + c.ph) | 0) % 8, crop = CROP[c.sp] || 0, vis = 1 - crop - (CROP_R[c.sp] || 0);
   const hop = c.st === "play" ? Math.abs(Math.sin(now / 190 + c.ph)) * 9 : 0, w = 32 * k * 1.1, cut = CUT[c.sp] || 0, h = fh / fw * w * (1 - cut), sq = c.st === "sleep" ? .86 + Math.sin(now / 900 + c.ph) * .03 : 1;
   const cx = c.x * S, by = c.y * S; X.fillStyle = "rgba(0,0,0,.25)"; X.beginPath(); X.ellipse(cx, by - 3, w * .34 * (1 - hop / 40), 8, 0, 0, 7); X.fill();
@@ -299,23 +300,37 @@ const R = (col, x, y, w, h) => { X.fillStyle = col; X.fillRect(Math.round(x) * S
 
 // ---------- weather: every drop / flake has its own place, speed and size, and comes back somewhere else ----------
 let drops = [], splashes = [], flash = 0, nextFlash = 4;
+const FLAKES = { snow: 1, petals: 1, breeze: 1, diamond: 1, heat: 1 };    // these drift around; rain and thunder fall as streaks
+const PETAL = ["#ff9ad0", "#ffc2e2", "#ffffff", "#ff7ab8"], LEAF = ["#7fcf6a", "#a8e07a", "#5fae55", "#d8e88a"];
 function newDrop(anywhere) {
   const z = Math.random() ** 1.6;                                    // 0 = far away (small, slow, pale), 1 = close
+  if (wx === "petals") return { z, x: rnd(-60, W + 20), y: anywhere ? rnd(-10, H) : rnd(-30, -2), v: 14 + z * 26, s: z > .6 ? 3 : 2, ph: rnd(0, 7), sw: rnd(6, 16), drift: 18 + z * 30, c: PETAL[(Math.random() * 4) | 0], end: rnd(HORIZON, H + 5) };
+  if (wx === "breeze") return { z, x: anywhere ? rnd(-20, W) : rnd(-60, -10), y: rnd(-10, H * .9), v: 2 + rnd(0, 6), s: z > .6 ? 3 : 2, ph: rnd(0, 7), sw: rnd(5, 14), drift: 70 + z * 110, c: LEAF[(Math.random() * 4) | 0], end: 1e9 };
+  if (wx === "diamond") return { z, x: rnd(0, W), y: rnd(0, H), v: 3 + z * 5, s: z > .7 ? 2 : 1, ph: rnd(0, 7), sw: rnd(2, 6), drift: 4, life: rnd(1.5, 4), age: anywhere ? rnd(0, 3) : 0, end: 1e9 };
+  if (wx === "heat") return { z, x: rnd(0, W), y: anywhere ? rnd(HORIZON - 60, H) : rnd(H * .8, H + 10), v: -(8 + z * 14), s: 1 + (z > .6), ph: rnd(0, 7), sw: rnd(2, 6), drift: 0, end: HORIZON - 70 - rnd(0, 60) };
   if (wx === "snow") return { z, x: rnd(-40, W + 40), y: anywhere ? rnd(-10, H) : rnd(-30, -2), v: 11 + z * 22 + rnd(0, 8), s: z > .75 ? 2 : 1, ph: rnd(0, 7), sw: rnd(4, 13), end: rnd(HORIZON, H + 5) };
   return { z, x: rnd(-10, W + 70), y: anywhere ? rnd(-20, H) : rnd(-90, -4), v: 190 + z * 190 + rnd(-25, 25), l: 3 + z * 8 + rnd(0, 3), end: rnd(HORIZON + 4 + z * 60, H + 6) };
 }
 function drawWeather(dt) {
-  if (pal().closed && pal().plant !== "tree") return;                  // no rain inside the cave or the volcano
+  if (pal().closed && pal().plant !== "tree" && wx !== "diamond" && wx !== "heat") return;   // no rain inside the cave or the volcano (but glitter and heat)
   if (!wx) { drops = []; splashes = []; return; }
-  const want = wx === "snow" ? 190 : wx === "thunder" ? 330 : 210, wind = wx === "thunder" ? -.3 : -.13;
+  if (wx === "eclipse") { X.globalAlpha = .38; X.fillStyle = "#0b0a24"; X.fillRect(0, 0, 1920, 1080); X.globalAlpha = 1; drawEclipse(); return; }
+  if (wx === "rainbow") { drawRainbow(); return; }
+  if (wx === "heat") { X.globalAlpha = .1; X.fillStyle = "#ff9a3c"; X.fillRect(0, 0, 1920, 1080); }
+  const want = { snow: 190, thunder: 330, petals: 120, breeze: 70, diamond: 150, heat: 70 }[wx] || 210, wind = wx === "thunder" ? -.3 : -.13;
   if (drops.kind !== wx) { drops = []; drops.kind = wx; splashes = []; }
   while (drops.length < want) drops.push(newDrop(true));
   if (theme !== "day") { X.globalAlpha = .16; X.fillStyle = "#2c3a5e"; X.fillRect(0, 0, 1920, 1080); }
   for (let i = 0; i < drops.length; i++) {
     const d = drops[i]; d.y += d.v * dt;
-    if (wx === "snow") {
-      d.ph += dt * 1.1; const x = d.x + Math.sin(d.ph) * d.sw; X.globalAlpha = .45 + d.z * .5; X.fillStyle = "#fff"; X.fillRect(x * S, d.y * S, d.s * S, d.s * S);
-      if (d.y > d.end) drops[i] = newDrop(false);
+    if (FLAKES[wx]) {
+      d.ph += dt * 1.1; d.x += (d.drift || 0) * dt; const x = d.x + Math.sin(d.ph) * d.sw, y = wx === "breeze" ? d.y + Math.sin(d.ph * 1.7) * 6 : d.y;
+      let a = .45 + d.z * .5, col = d.c || "#fff";
+      if (wx === "diamond") { d.age += dt; const k = d.age / d.life; a = Math.max(0, Math.sin(k * Math.PI)) * (.5 + d.z * .5); col = d.ph % 2 < 1 ? "#ffffff" : "#bff3ff";
+        if (d.s > 1 && a > .6) { X.globalAlpha = a * .7; X.fillStyle = col; X.fillRect((x - 2) * S, (y + .5) * S, 5 * S, 1 * S); X.fillRect((x + .5) * S, (y - 2) * S, 1 * S, 5 * S); } }
+      if (wx === "heat") { a = .1 + d.z * .16; col = "#fff1c4"; }
+      X.globalAlpha = a; X.fillStyle = col; X.fillRect(x * S, y * S, d.s * S, (wx === "heat" ? d.s * 4 : d.s) * S);
+      if ((wx === "heat" ? d.y < d.end : d.y > d.end) || d.x > W + 70 || (wx === "diamond" && d.age > d.life)) drops[i] = newDrop(false);
       continue;
     }
     d.x += d.v * wind * dt;
@@ -331,6 +346,17 @@ function drawWeather(dt) {
     if ((nextFlash -= dt) < 0) { flash = 1; nextFlash = rnd(7, 18); }
     if (flash > 0) { X.globalAlpha = flash * .22; X.fillStyle = "#e6ecff"; X.fillRect(0, 0, 1920, 1080); flash -= dt * 1.6; }
   }
+  X.globalAlpha = 1;
+}
+// 🌈 rainbow: soft bands over the sky. 🌑 eclipse: a dark sun with a glowing ring
+function drawRainbow() {
+  const cx = W * .62 * S, cy = (HORIZON + 30) * S, r = W * .42 * S, cols = ["#ff5a5a", "#ffa43c", "#ffe14a", "#6fd36a", "#4aa8ff", "#8a6bff"];
+  X.lineWidth = 9 * S; cols.forEach((c, i) => { X.globalAlpha = .2; X.strokeStyle = c; X.beginPath(); X.arc(cx, cy, r - i * 9 * S, Math.PI, 2 * Math.PI); X.stroke(); });
+  X.globalAlpha = 1;
+}
+function drawEclipse() {
+  const x = W * .78, y = HORIZON * .32, rr = 22;
+  light(x * S, y * S, 90 * S, "#fff4d0", .35); disc2("#fff0c0", x, y, rr + 2); disc2("#07061a", x, y, rr);
   X.globalAlpha = 1;
 }
 // ---------- the wooden sign ----------
@@ -399,12 +425,12 @@ function frame(now) {
 if (DEMO) {
   (CREW.length ? CREW : [["Elundef", "salamander", "water"], ["majus_nuss", "hamster", "light"], ["m4rlonvb", "crystal_golem", "water"], ["huyderhuy", "dragon", ""], ["emibks", "gremlin", ""], ["lonosgames", "duck", "ice"], ["Kevin", "snail", "nature", "tiny"], ["Mia", "fox", "shiny"]]).forEach(c => join(...c));
   document.getElementById("bar").innerHTML = [["", "🌳 Meadow"], ["snow", "🏔️ Snow"], ["beach", "🏖️ Beach"], ["cave", "💎 Cave"], ["volcano", "🌋 Volcano"], ["starfall", "🌌 Starfall"]].map(([k, n]) => `<button data-p="${k}">${n}</button>`).join("") + `<span style="width:14px"></span>` + Object.entries(T).map(([k, t]) => `<button data-t="${k}">${t.name}</button>`).join("") + `<span style="width:14px"></span>` +
-    [["", "✖️ No weather"], ["rain", "🌧️ Rain"], ["snow", "🌨️ Snow"], ["thunder", "⛈️ Thunder"]].map(([k, n]) => `<button data-w="${k}">${n}</button>`).join("") + `<span style="width:14px"></span>` + [["", "✖️ No sign"], ["start", "Start"], ["brb", "BRB"], ["pause", "Pause"], ["bye", "Bye"]].map(([k, n]) => `<button data-s="${k}">${n}</button>`).join("");
+    [["", "✖️ No weather"], ["rain", "🌧️ Rain"], ["snow", "🌨️ Snow"], ["thunder", "⛈️ Thunder"], ["heat", "🌡️ Heat"], ["breeze", "🌬️ Breeze"], ["petals", "🌺 Petals"], ["diamond", "💠 Diamond"], ["rainbow", "🌈 Rainbow"], ["eclipse", "🌑 Eclipse"]].map(([k, n]) => `<button data-w="${k}">${n}</button>`).join("") + `<span style="width:14px"></span>` + [["", "✖️ No sign"], ["start", "Start"], ["brb", "BRB"], ["pause", "Pause"], ["bye", "Bye"]].map(([k, n]) => `<button data-s="${k}">${n}</button>`).join("");
   document.getElementById("bar").onclick = e => { const b = e.target.closest("button"); if (b) { if (b.dataset.p !== undefined) placeKey = b.dataset.p; else if (b.dataset.t) theme = b.dataset.t; else if (b.dataset.s !== undefined) signKey = b.dataset.s; else wx = b.dataset.w; build(); } };
 } else {
   let wxUntil = 0;
   const setWx = w => { const k = w ? w.kind : ""; wxUntil = w ? Date.now() + w.secs * 1000 : 0; if (k !== wx) { wx = k; build(); } };
-  const who = d => d && d.user && d.species && join(d.user, d.species, d.element || (d.shiny ? "shiny" : ""), d.mods, d.tag, d.toy, d.steps);
+  const who = d => d && d.user && d.species && join(d.user, d.species, (d.element ? (d.shiny ? "shiny_" : "") + d.element : d.shiny ? "shiny" : ""), d.mods, d.tag, d.toy, d.steps);
   const handle = d => {
     if (d.habitat !== undefined && (d.critters === "parade" || d.critters === "here" || d.critters === "habitat") && d.habitat !== habitat) { habitat = d.habitat; if (placeKey === "auto") build(); }
     if (d.critters === "parade" || d.critters === "here") { (d.list || []).forEach(who); setWx(d.weather); }

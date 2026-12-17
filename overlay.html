@@ -17,7 +17,7 @@
     2px 2px 0 #1a1430, -2px 2px 0 #1a1430, 2px -2px 0 #1a1430, -2px -2px 0 #1a1430; }
 
   /* sprite strip: 8 frames side by side, one row per variant (same atlases as the website) */
-  .spr { --s: 3; --row: 0; --rows: 12; width: calc(32px * var(--s)); height: calc(32px * var(--s)); image-rendering: pixelated;
+  .spr { --s: 3; --row: 0; --rows: 22; width: calc(32px * var(--s)); height: calc(32px * var(--s)); image-rendering: pixelated;
     background-repeat: no-repeat; background-size: calc(256px * var(--s)) calc(32px * var(--s) * var(--rows));
     background-position-y: calc(-32px * var(--s) * var(--row)); animation: walk 1.76s steps(8) infinite; flex: none; }
   @keyframes walk { from { background-position-x: 0; } to { background-position-x: calc(-256px * var(--s)); } }
@@ -269,9 +269,10 @@
 <body>
 <script>
 const Q = new URLSearchParams(location.search);
-const ROWS = ["normal", "shiny", "fire", "water", "nature", "flower", "ice", "storm", "crystal", "light", "shadow", "cosmic"];
+const ROWS = ["normal", "shiny", "fire", "water", "nature", "flower", "ice", "storm", "crystal", "light", "shadow", "cosmic", ...["fire","water","nature","flower","ice","storm","crystal","light","shadow","cosmic"].map(e => "shiny_" + e)];   // shiny + element rows come last
 const GLOW = { ice: "#9fdcff", fire: "#ff9a3c", shadow: "#8a5cc8", nature: "#9be07a", water: "#6fd0ff", storm: "#c8b8ff",
                light: "#fff2b0", crystal: "#7ff0e4", cosmic: "#6f7fff", flower: "#ffd1e3" };
+Object.assign(GLOW, { shiny_fire: "#7fc8ff", shiny_water: "#ff9ad0", shiny_nature: "#ffae5a", shiny_flower: "#ffe27a", shiny_ice: "#d0a8ff", shiny_storm: "#ff7a7a", shiny_crystal: "#ff7a96", shiny_light: "#e8f0ff", shiny_shadow: "#4fd0b0", shiny_cosmic: "#ffc85a" });
 const TXT = {
   en: { found: "{0} found", shiny: "SHINY!", legendary: "LEGENDARY!", shinyleg: "SHINY LEGENDARY!", tries: "after {0} tries · normally ~256",
         legnote: "a legendary critter appeared!" },
@@ -284,9 +285,9 @@ const HATS = ["red", "blue", "pink", "cyan"];
 const LOOK = { tiny: "🔍", giant: "🐘", retro: "📼", holo: "🌈", ghost: "👻", glitch: "👾" };
 const modsOf = e => String(e.mods || "").split(",").filter(m => LOOK[m]);
 function sprite(e, scale) {
-  const v = e.element || (e.shiny ? "shiny" : "normal");
-  const g = GLOW[e.element] || "";                     // only elements glow (like on the website)
-  const url = `sprites/${encodeURIComponent(e.species)}.png`, mods = modsOf(e);
+  const v = e.element ? (e.shiny ? "shiny_" : "") + e.element : e.shiny ? "shiny" : "normal";
+  const g = GLOW[e.element && e.shiny ? "shiny_" + e.element : e.element] || "";                     // only elements glow (like on the website)
+  const url = `sprites/${encodeURIComponent(e.species)}.png?r=${ROWS.length}`, mods = modsOf(e);
   let inner = "";
   if (e.xmas) inner += `<i class="hat" style="--hr:${Math.max(0, HATS.indexOf(e.hat || "red"))};--hh:44;background-image:url('sprites/hats/${encodeURIComponent(e.species)}.png')"></i>`;
   if (mods.includes("holo")) {

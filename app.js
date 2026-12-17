@@ -96,9 +96,10 @@ const lookIcons = c => looksOf(c).map(m => LOOKS[m][0] + " ").join("");
 const HAT_NAMES = { red: ["red", "rote"], blue: ["blue", "blaue"], pink: ["pink", "pinke"], cyan: ["cyan", "türkise"] };
 function sprite(species, variant = "normal", { scale = 3, shiny = false, unknown = false, xmas = false, mod = "" } = {}) {
   const mods = unknown ? [] : String(mod || "").split(",").filter(Boolean), glitch = mods.includes("glitch");
-  const glow = META.element_glow[variant];
+  const sx = shiny && !unknown && META.sprite_rows.includes("shiny_" + variant);        // ✨ shiny + element: its own shiny colours
+  const glow = sx ? (META.shiny_element_glow || {})[variant] || META.element_glow[variant] : META.element_glow[variant];
   const cls = ["spr", shiny ? "shiny" : "", unknown ? "unknown" : "", glow && !unknown ? "glow" : ""].join(" ");
-  const row = Math.max(0, META.sprite_rows.indexOf(variant));
+  const row = Math.max(0, META.sprite_rows.indexOf(sx ? "shiny_" + variant : variant));
   // particles: element critters get their element's effect, shinies gold twinkles
   let fx = "", fxCls = "";
   if (!unknown && (glow || shiny)) {
@@ -119,7 +120,7 @@ function sprite(species, variant = "normal", { scale = 3, shiny = false, unknown
     for (let i = 0; i < 6; i++) gl += `<i class="gp" style="--i:${i};--y:${[18, 34, 52, 66, 41, 78][i]}%;--c:${["#ff2a6d", "#05d9e8", "#ffffff", "#ff2a6d", "#05d9e8", "#d1f7ff"][i]}"></i>`;
   }
   // holo: a rainbow foil sheen cut to the critter's shape, plus glints
-  const url = `sprites/${species}.png`;
+  const url = `sprites/${species}.png?r=${META.sprite_rows.length}`;
   if (mods.includes("holo")) {
     gl += `<i class="hm" style="-webkit-mask-image:url('${url}');mask-image:url('${url}')"></i>`;
     for (let i = 0; i < 5; i++) gl += `<i class="hs" style="--i:${i};--x:${[14, 70, 40, 82, 26][i]}%;--y:${[20, 30, 62, 70, 48][i]}%"></i>`;
@@ -136,6 +137,7 @@ const TAG_IDS = ["red", "orange", "green", "blue", "pink", "purple", "gold", "ga
 const ntag = n => TAGGED[n] ? ` class="nt nt-${TAGGED[n]}"` : "";
 const crowned = n => (CROWN.has(n) ? "👑 " : "") + n;
 const variantOf = c => c.element || (c.shiny ? "shiny" : "normal");
+const rowOf = c => { const r = META.sprite_rows || [], k = c.element && c.shiny && r.includes("shiny_" + c.element) ? "shiny_" + c.element : variantOf(c); return Math.max(0, r.indexOf(k)); };
 // !look in chat: the version a player picked for a species ("normal", "shiny" or an element)
 const lookMatch = (c, look) => look === "shiny" ? c.shiny : look === "normal" ? !c.element && !c.shiny : c.element === look;
 function critterName(c) {
@@ -163,6 +165,7 @@ function dataUrls() {
 
 async function load() {
   META = await (await fetch("critters.json")).json();
+  if (META.weathers) WEATHER = META.weathers;
   META.critters.forEach(c => { SPECIES[c.id] = c; ORDER.push(c.id); });
   DATA = null;
   for (const url of dataUrls()) {
@@ -209,7 +212,7 @@ function header() {
   document.documentElement.lang = LANG;
   $("#lang").textContent = LANG === "en" ? "EN" : "DE";
   $("#q").placeholder = t("find");
-  document.querySelector('[data-nav][href="#"]').textContent = "🏆 " + t("home");
+  document.querySelector('[data-nav][href="#"]').textContent = "🏠 " + L("Home", "Start");
   document.querySelector('[data-nav][href="#stats"]').textContent = "📊 " + t("stats");
   document.querySelector('[data-nav][href="#perks"]').textContent = "🎁 " + t("perks");
   document.querySelector('[data-nav][href="#duels"]').textContent = "⚔️ " + t("duelsTab");
@@ -289,7 +292,7 @@ function openPendingCard() {
   if (n == null || !$("#list")) return;
   setTimeout(() => {
     let it = $(`#list .item[data-num="${n}"]`);
-    if (!it && FILTER !== "all") { const b = $('#filters .chip[data-k="all"]'); if (b) b.click(); it = $(`#list .item[data-num="${n}"]`); }
+    if (!it && SHOW_P && invFiltered()) { invReset(); renderFilters(SHOW_P); renderList(SHOW_P); it = $(`#list .item[data-num="${n}"]`); }
     if (!it && SHOW_P) { SHOWN = 1e9; renderList(SHOW_P); it = $(`#list .item[data-num="${n}"]`); }    // further down the list
     if (!it) return;
     if (!it.classList.contains("open")) it.click();
@@ -342,6 +345,8 @@ function habCountdown() {
   el.textContent = left > (DATA.habitatMinutes || 45) * 60 ? "" : left > 0 ? `· ⏳ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`
     : left > -300 ? "· ⏳ " + L("changing…", "wechselt gleich…") : "";   // stream offline: no stale timer
   el.title = L("time until the next habitat", "Zeit bis zum nächsten Lebensraum");
+  const big = $("#hm-cd"); if (big) big.textContent = el.textContent.replace(/^· /, "");
+  const now = $("#hm-now"); if (now && now.dataset.sig !== nowSig()) renderNow();       // habitat, weather or swarm changed
 }
 setInterval(habCountdown, 1000);
 
@@ -460,6 +465,7 @@ function showHowto() {
       <div class="parade">${parade}</div></section>
     <h2>🚀 ${L("Your first 5 minutes", "Deine ersten 5 Minuten")}</h2>
     <ol class="steps">${steps.map(([a, b]) => `<li><b>${a}</b><span>${b}</span></li>`).join("")}</ol>
+    ${makerBlock()}
     <h2>💬 ${L("Commands", "Befehle")} <small>${L("type them in Twitch chat", "im Twitch-Chat tippen")}</small></h2>
     <div class="cmdgrid">${groups}</div>
     <h2>🛍️ ${"Shop"}</h2>
@@ -472,10 +478,95 @@ function showHowto() {
       <li>🎁 ${L("Every element gives its buddy a perk, legendaries a special one.", "Jedes Element gibt seinem Buddy einen Bonus, Legendäre einen besonderen.")} <a href="#perks">${L("Perks →", "Boni →")}</a></li>
       <li>👀 ${L("Lurker's Dust: once you've played, you get +5 Stardust every 10 minutes you're in chat while live, even without typing. The skill makes it 10.", "Zuschauerstaub: Wenn du schon gespielt hast, bekommst du +5 Sternenstaub alle 10 Minuten im Chat während des Streams, auch ohne zu schreiben. Der Skill macht 10 daraus.")}</li>
       <li>🌀 ${L("Critter Swarm: now and then (and on every raid) one critter swarms for 15 minutes. Every !explore then has a 50% chance of a bonus one, on top of your normal find.", "Critter-Schwarm: ab und zu (und bei jedem Raid) schwärmt ein Critter 15 Minuten lang. Jedes !explore hat dann 50 % Chance auf einen Bonus-Critter, zusätzlich zum normalen Fund.")}</li>
-      <li>🌦️ ${L("Weather: sometimes it rains 🌧️, snows 🌨️ or storms ⛈️ for 20 minutes. Water, ice or storm critters then show up much more often.", "Wetter: manchmal regnet 🌧️, schneit 🌨️ oder gewittert ⛈️ es 20 Minuten lang. Dann tauchen Wasser-, Eis- oder Sturm-Critter viel öfter auf.")}</li>
+      <li>🌦️ ${L("Weather: now and then, for 20 minutes, the weather brings out one element much more often. Every element has its own weather, like 🌧️ rain for water, 🌡️ a heatwave for fire or 🌑 an eclipse for shadow, and each habitat gets the weathers that fit it.", "Wetter: ab und zu holt das Wetter 20 Minuten lang ein Element viel öfter hervor. Jedes Element hat sein eigenes Wetter, etwa 🌧️ Regen für Wasser, 🌡️ eine Hitzewelle für Feuer oder 🌑 eine Sonnenfinsternis für Schatten, und jeder Lebensraum bekommt das Wetter, das zu ihm passt.")} <a href="#habitats">${L("Which where →", "Welches wo →")}</a></li>
       <li>🎅 ${L("Christmas: from 1 to 31 December, 1 in 16 critters you find wears a Santa hat. 1 in 64 gets a rare blue, pink or cyan hat instead.", "Weihnachten: vom 1. bis 31. Dezember trägt 1 von 16 gefundenen Crittern eine Weihnachtsmütze. 1 von 64 bekommt stattdessen eine seltene blaue, pinke oder türkise Mütze.")}</li>
       <li>❓ ${L("And sometimes… a critter just looks different. Nobody knows how often. Some say there is something very, very special out there.", "Und manchmal… sieht ein Critter einfach anders aus. Niemand weiß, wie oft. Manche sagen, da draußen gibt es etwas ganz, ganz Besonderes.")}</li>
     </ul></div>`;
+  $("#mk-go").onclick = makerPlay;
+}
+
+// ---------- 🥚 "How a critter is made": every roll of one !explore in slow motion, with the basic odds of the current habitat ----------
+// Whatever nobody has found yet stays a silhouette. Tiny / giant are shown, the other special looks aren't mentioned here.
+const MK_EL = { fire: "#d9582b", water: "#2f7fd1", nature: "#3f9a4a", flower: "#d065a0", ice: "#4fa9c4", storm: "#7a5cd6", crystal: "#35a39a", light: "#b8902c", shadow: "#4b3f77", cosmic: "#8c4bd0" };
+const MK_RAR = { common: "#5b6b8f", uncommon: "#3f8f6b", rare: "#8a5bd6", legendary: "#b8902c" }, MK_NO = "#3a3360";
+let MK_RUN = 0;
+const mkSteps = () => [
+  ["leg", "👑 " + L("Legendary?", "Legendär?"), L("a tiny chance", "eine winzige Chance")],
+  ["sp", "🐾 " + L("Which critter?", "Welcher Critter?"), L("wider = more common", "breiter = häufiger")],
+  ["el", "🌈 " + L("Element?", "Element?"), L("depends on the habitat", "hängt vom Lebensraum ab")],
+  ["shiny", "✨ Shiny?", L("only the 0 wins", "nur die 0 gewinnt")],
+  ...(new Date().getMonth() === 11 ? [["hat", "🎅 " + L("Christmas hat?", "Weihnachtsmütze?"), L("only in December", "nur im Dezember")]] : []),
+  ["size", "🔍 " + L("Tiny or giant?", "Winzig oder riesig?"), L("1 in 64", "1 zu 64")]];
+const mkHab = () => META.habitats[DATA.habitat] ? DATA.habitat : "misty_forest";
+function makerRows() {
+  return mkSteps().map(([id, a, b]) => `<div class="mk-st" id="mk-${id}"><div class="mk-hd"><b>${a}</b><small>${esc(b)}</small><span class="mk-res"></span></div><div class="mk-bw"><div class="mk-bar"></div><i class="mk-mark"></i></div></div>`).join("");
+}
+function makerBlock() {
+  const H = META.habitats[mkHab()];
+  return `<h2>🥚 ${L("How a critter is made", "So entsteht ein Critter")} <small>${L("one !explore in slow motion", "ein !explore in Zeitlupe")}</small></h2>
+    <div class="board mk"><div class="mk-stage" id="mk-stage"><div class="mk-box" id="mk-box"><div class="mk-egg">🥚</div></div>
+      <div class="mk-nm" id="mk-nm">${H.icon} ${esc(nm(H))}</div><div class="mk-od" id="mk-od">${L("What will it be?", "Was es wohl wird?")}</div>
+      <button class="mk-go" id="mk-go">🐾 !explore</button></div>
+      <div id="mk-steps">${makerRows()}</div></div>
+    <p class="hint">${L("Just for fun: this isn't a real find. It shows the basic odds; skills, buddies, shop items, weather and swarms can change some of them.", "Nur zum Spaß: das ist kein echter Fund. Gezeigt werden die Grundchancen; Skills, Buddys, Shop-Sachen, Wetter und Schwärme können manche davon ändern.")}</p>`;
+}
+async function makerPlay() {
+  const me = ++MK_RUN, hab = mkHab(), H = META.habitats[hab], stage = $("#mk-stage"), live = () => me === MK_RUN && stage.isConnected;
+  const quick = matchMedia("(prefers-reduced-motion: reduce)").matches, wait = ms => new Promise(done => setTimeout(done, quick ? 80 : ms)), R = n => Math.floor(Math.random() * n);
+  const all = DATA.players.flatMap(p => p.list), known = new Set(all.map(c => c.species)), kinds = new Set(all.map(c => c.species + "|" + (c.element || "") + "|" + (c.shiny ? 1 : 0)));
+  const spName = s => known.has(s) ? nm(SPECIES[s].name) : "???";
+  const c = { species: "", element: "", shiny: false, xmas: false, mods: "" }; let odds = 1;
+  // before any extra roll, knowing the species is enough; an element or shiny version has to be found once too
+  const seen = () => known.has(c.species) && ((!c.element && !c.shiny) || kinds.has(c.species + "|" + c.element + "|" + (c.shiny ? 1 : 0)));
+  const draw = hide => { const un = hide || !seen();
+    $("#mk-box").innerHTML = `<div class="mk-pop">${sprite(c.species, un ? "normal" : variantOf(c), { scale: 5, shiny: c.shiny && !un, unknown: un, xmas: c.xmas, mod: c.mods })}</div>`;
+    $("#mk-nm").textContent = un ? "???" : critterName(c); };
+  $("#mk-steps").innerHTML = makerRows(); $("#mk-box").innerHTML = `<div class="mk-egg">🥚</div>`; stage.classList.add("mk-roll");
+  $("#mk-nm").textContent = H.icon + " " + nm(H); $("#mk-od").textContent = L("rolling…", "würfelt…");
+  // one roll: a bar of n numbers split into parts { k, w, label, col }; the marker shows where the number landed
+  const step = async (id, parts, n, text) => {
+    const el = $("#mk-" + id), bar = el.querySelector(".mk-bar"), mark = el.querySelector(".mk-mark"), res = el.querySelector(".mk-res"), tot = parts.reduce((a, p) => a + p.w, 0);
+    let at = 0; parts.forEach(p => { p.a = at / tot; at += p.w; p.b = at / tot; });
+    const num = R(n), x = (num + .5) / n, part = parts.find(p => x >= p.a && x < p.b) || parts[parts.length - 1];
+    el.classList.add("now");
+    bar.innerHTML = parts.map(p => `<span style="flex:${p.w / tot} 1 0;background:${p.col}" title="${esc(p.label)}">${p.b - p.a > .055 ? esc(p.label) : ""}</span>`).join("");
+    const seg = bar.children[parts.indexOf(part)], W = bar.clientWidth, goal = seg.offsetLeft + (x - part.a) / (part.b - part.a) * seg.offsetWidth;   // thin parts are drawn a bit wider: land inside them
+    const T = quick ? 1 : 1100, t0 = performance.now(), turns = 2 + R(2); mark.style.display = "block";
+    await new Promise(done => { const f = now => {
+      if (!live()) return done();
+      const q = Math.min(1, Math.max(0, (now - t0) / T)), e = 1 - Math.pow(1 - q, 3); let pos = (goal + 2 * W * turns * (1 - e)) % (2 * W); if (pos > W) pos = 2 * W - pos;
+      mark.style.left = (q === 1 ? goal : pos) + "px"; res.innerHTML = `<span class="mk-num">${q === 1 ? num : R(n)}</span>`;
+      if (q < 1) requestAnimationFrame(f); else done(); }; requestAnimationFrame(f); });
+    if (!live()) return null;
+    el.classList.remove("now"); el.classList.add("done"); if (part.k && part.b - part.a < .02) el.classList.add("win");
+    odds *= part.b - part.a; res.innerHTML = `${esc(text(part))} <span class="mk-num">${num}</span>`;
+    return part;
+  };
+  const no = L("no", "nein"), o = habOdds(hab), ids = Object.keys(o), leg = ids.filter(s => isLegSp(s)), norm = ids.filter(s => !isLegSp(s)).sort((a, b) => o[b] - o[a]);
+  const spParts = l => l.map(s => ({ k: s, w: o[s], label: spName(s), col: MK_RAR[SPECIES[s].rarity] })), legN = hab === "starfall_peak" ? 3 : leg.length ? 2 : 0;
+  let p = await step("leg", [...(legN ? [{ k: 1, w: legN, label: "👑", col: "#ffd75e" }] : []), { k: 0, w: 256 - legN, label: no, col: MK_NO }], 256, q => q.k ? L("YES!", "JA!") : no);
+  if (!p) return; await wait(380); if (!live()) return;
+  const pool = p.k ? (hab === "starfall_peak" ? leg : leg.slice(0, 1)) : norm;
+  if (pool.length === 1) {                                  // a legendary in a normal habitat: there is only one, nothing left to roll
+    const el = $("#mk-sp"); el.classList.add("done", "win"); c.species = pool[0];
+    el.querySelector(".mk-bar").innerHTML = `<span style="flex:1 1 0;background:${MK_RAR.legendary}">👑 ${esc(spName(c.species))}</span>`;
+    el.querySelector(".mk-res").textContent = L("only one lives here", "hier lebt nur einer");
+  } else { p = await step("sp", spParts(pool), 1000, q => q.label); if (!p) return; c.species = p.k; }
+  stage.classList.remove("mk-roll"); draw(true); await wait(900); if (!live()) return; draw(); await wait(700); if (!live()) return;
+  p = await step("el", Object.entries(elOdds(hab)).map(([e, w]) => ({ k: e, w, label: e ? META.elements[e].icon + " " + nm(META.elements[e]) : L("no element", "kein Element"), col: e ? MK_EL[e] : MK_NO })), 1000, q => q.k ? q.label : no);
+  if (!p) return; c.element = p.k; draw(); await wait(p.k ? 900 : 380); if (!live()) return;
+  p = await step("shiny", [{ k: 1, w: 1, label: "✨", col: "#ffd75e" }, { k: 0, w: 255, label: no, col: MK_NO }], 256, q => q.k ? "SHINY!" : no);
+  if (!p) return; c.shiny = !!p.k; draw(); await wait(p.k ? 900 : 380); if (!live()) return;
+  if ($("#mk-hat")) {
+    const hat = { blue: L("blue", "blau"), pink: L("pink", "pink"), cyan: L("cyan", "türkis"), red: L("red", "rot") };
+    p = await step("hat", [["blue", 16 / 3, "#4a7dff"], ["pink", 16 / 3, "#ff7ac0"], ["cyan", 16 / 3, "#3fd6e0"], ["red", 63, "#d8343f"]].map(([k, w, col]) => ({ k, w, col, label: hat[k] })).concat({ k: 0, w: 945, label: no, col: MK_NO }), 1024, q => q.k ? "🎅 " + q.label : no);
+    if (!p) return; c.xmas = p.k || false; draw(); await wait(p.k ? 900 : 380); if (!live()) return;
+  }
+  const size = { tiny: L("tiny", "winzig"), giant: L("giant", "riesig") };
+  p = await step("size", [{ k: "tiny", w: 1, label: size.tiny, col: "#ffd75e" }, { k: "giant", w: 1, label: size.giant, col: "#ff9d4a" }, { k: 0, w: 126, label: no, col: MK_NO }], 128, q => q.k ? q.label + "!" : no);
+  if (!p) return; c.mods = p.k || ""; draw();
+  $("#mk-od").textContent = seen() ? L("exactly this one: 1 in ", "genau dieser: 1 zu ") + Math.round(1 / odds).toLocaleString(LANG) : L("Nobody has found this one yet!", "Den hat noch niemand gefunden!");
+  $("#mk-go").textContent = "🐾 " + L("!explore again", "!explore nochmal");
 }
 
 // ------------------------------------------------------------------ 🛍️ the shop page. Items and prices come from the game code (META.shop: [id, price, en, de, kind, icon])
@@ -554,27 +645,86 @@ function shopScene(cv) {
   };
   const tick = now => { if (!cv.isConnected) return; const dt = Math.min(.1, (now - then) / 1000); then = now; if (walks) step(dt); draw(now); requestAnimationFrame(tick); };
   im.onload = () => { if (walks) for (let i = 0; i < 90; i++) step(.06); if (still) draw(700); else { then = performance.now(); requestAnimationFrame(tick); } };
-  im.src = `sprites/${SPECIES[SHOP_BUDDY[kind]] ? SHOP_BUDDY[kind] : "fox"}.png`;
+  im.src = `sprites/${SPECIES[SHOP_BUDDY[kind]] ? SHOP_BUDDY[kind] : "fox"}.png?r=${META.sprite_rows.length}`;
 }
 
+// ---------- 🏠 start page ----------
+// sky and ground colours of the little habitat scene
+const HAB_SKY = { misty_forest: ["#2c4a4a", "#5f8577", "#2f5a3c"], blossom_meadow: ["#7a6bb8", "#f0a9c8", "#5f9a55"], sunny_farm: ["#4f9ad1", "#f6d98a", "#a98a3f"], neon_alley: ["#1a1238", "#6b2f86", "#33304a"],
+  cozy_cottage: ["#4a2f2a", "#a8673f", "#6e452f"], coral_coast: ["#2f7fc0", "#8fd8e8", "#dcc487"], foggy_swamp: ["#2f3f3c", "#7a8f74", "#3f5236"], glacier_peak: ["#5f8fc8", "#cfe8f8", "#eaf5fc"],
+  volcano: ["#3a1418", "#c4502f", "#4a2a2a"], crystal_caves: ["#1f2350", "#5a6bd0", "#3a3f78"], starfall_peak: ["#0f0f2e", "#4a3590", "#3a3568"] };
+const nowSig = () => [DATA.habitat, (weatherNow() || {}).kind, (swarmNow() || {}).species, (visitorNow() || {}).species, (DATA.bounty || {}).species, (DATA.bounty || {}).first].join("|");
+const foundSp = () => new Set(DATA.players.flatMap(p => [...p.speciesSet]));
+function renderNow() {
+  const el = $("#hm-now"), hab = DATA.habitat, h = META.habitats[hab]; if (!el) return;
+  el.dataset.sig = nowSig(); if (!h) { el.hidden = true; return; }
+  const known = foundSp(), mem = ORDER.filter(s => (SPECIES[s].habitats || []).includes(hab)), got = mem.filter(s => known.has(s)), col = HAB_SKY[hab] || HAB_SKY.misty_forest;
+  const day = Math.floor(Date.now() / 3600000), show = got.slice().sort((a, b) => isLegSp(a) - isLegSp(b) || (got.indexOf(a) * 7 + day) % 11 - (got.indexOf(b) * 7 + day) % 11).slice(0, 6);   // a few residents, different ones every hour
+  const wx = weatherNow(), sw = swarmNow(), vi = visitorNow(), bo = DATA.bounty && SPECIES[DATA.bounty.species] ? DATA.bounty : null, name = x => `<b>${esc(nm(SPECIES[x].name))}</b>`;
+  const facts = [sw && `🌀 ${name(sw.species)} ${L("swarm! 50% chance of a bonus one", "schwärmt! 50 % Chance auf einen Bonus")}`,
+    wx && `${WEATHER[wx.kind][0]} <b>${esc(L(WEATHER[wx.kind][2], WEATHER[wx.kind][3]))}</b>: ${L("more", "mehr")} ${META.elements[WEATHER[wx.kind][1]].icon}`,
+    vi && `👣 ${name(vi.species)} ${L("is visiting", "ist zu Besuch")}`,
+    bo && `📜 ${L("Wanted:", "Gesucht:")} ${name(bo.species)}${bo.first && vis(bo.first) ? ` ✅ <small>${L("first found by", "zuerst gefunden von")} ${esc(bo.first)}</small>` : ""}`,
+    h.boost && `${META.elements[h.boost].icon} ${L("Most common element:", "Häufigstes Element:")} <b>${esc(nm(META.elements[h.boost]))}</b>`].filter(Boolean);
+  el.innerHTML = `<div class="hm-scene" style="--a:${col[0]};--b:${col[1]};--c:${col[2]}"><div class="hm-title"><small>${L("Right now we're in", "Gerade sind wir hier")}</small><h1>${h.icon} ${esc(nm(h))}</h1><span id="hm-cd"></span></div>
+      <div class="hm-walk">${show.map((x, i) => `<a href="#habitats" style="--i:${i}" title="${esc(nm(SPECIES[x].name))}">${sprite(x, "normal", { scale: 3 })}</a>`).join("")}</div></div>
+    <div class="hm-facts">${facts.map(x => `<span>${x}</span>`).join("")}<a href="#habitats">${L(`${mem.length} critters live here →`, `${mem.length} Critter leben hier →`)}</a></div>`;
+}
+let ME = ""; try { ME = localStorage.getItem("critters.me") || ""; } catch { /* private mode */ }
+function setMe(n) { ME = n; try { n ? localStorage.setItem("critters.me", n) : localStorage.removeItem("critters.me"); } catch { /* ignore */ } }
+function renderMe(bad) {
+  const el = $("#hm-me"), p = ME && DATA.players.find(x => x.name.toLowerCase() === ME.toLowerCase());
+  if (!p) {
+    el.innerHTML = `<h3>👋 ${L("Who are you?", "Wer bist du?")}</h3><p class="hint">${L("Enter your Twitch name once, and your critters greet you here every time.", "Gib einmal deinen Twitch-Namen ein, dann begrüßen dich deine Critter hier jedes Mal.")}</p>
+      <form class="hm-form"><input id="hm-name" autocomplete="off" aria-label="${L("Twitch name", "Twitch-Name")}" placeholder="${L("Your Twitch name…", "Dein Twitch-Name…")}" value="${esc(bad || "")}"><button class="hm-btn">${L("That's me!", "Das bin ich!")}</button></form>
+      ${bad ? `<p class="hm-bad">${esc(t("notfound", bad))}</p>` : ""}<p class="hint"><a href="#howto">🐾 ${L("New here? How to play →", "Neu hier? So geht's →")}</a></p>`;
+    el.querySelector("form").onsubmit = e => { e.preventDefault(); const v = $("#hm-name").value.trim().replace(/^@/, ""); if (!v) return;
+      const q = DATA.players.find(x => x.name.toLowerCase() === v.toLowerCase()); if (q) { setMe(q.name); renderMe(); } else renderMe(v); };
+    return;
+  }
+  const b = p.list.find(c => c.num === p.buddy), last = p.list[p.list.length - 1], pct = Math.round(100 * p.speciesSet.size / ORDER.length);
+  el.innerHTML = `<button class="hm-x" title="${L("Not you? Forget this name", "Nicht du? Namen vergessen")}" aria-label="${L("Forget this name", "Namen vergessen")}">✕</button><h3>👋 ${L("Welcome back", "Willkommen zurück")}</h3>
+    <div class="hm-mine">${b ? sprite(b.species, variantOf(b), { scale: 3, shiny: b.shiny, xmas: b.xmas, mod: b.mods }) : ""}<div><div class="hm-n"><span${ntag(p.name)}>${esc(p.name)}</span></div>
+      <div class="hint">${b ? `🐾 ${b.nick ? `“${esc(b.nick)}”` : esc(critterName(b))}` : esc(t("nobuddy"))}</div></div></div>
+    <div class="bar"><i style="width:${pct}%"></i></div><div class="hm-row"><span>📖 <b>${p.speciesSet.size}/${ORDER.length}</b></span><span>✨ <b>${p.shinyCount}</b></span><span>👑 <b>${p.list.filter(c => isLegSp(c.species)).length}</b></span><span>💫 <b>${fmt(p.stardust)}</b></span></div>
+    ${last ? `<p class="hint">${L("Newest:", "Neuester:")} ${esc(critterName(last))}</p>` : ""}<a class="hm-btn" href="#player=${encodeURIComponent(p.name)}">${L("My Critterdex →", "Mein Critterdex →")}</a>`;
+  el.querySelector(".hm-x").onclick = () => { setMe(""); renderMe(); };
+}
 function showHome() {
-  const P = DATA.players;
-  const top = (key, fmt) => P.filter(p => !p.hidden && key(p) > 0).sort((a, b) => key(b) - key(a)).slice(0, 10)
-    .map(p => `<li><a href="#player=${encodeURIComponent(p.name)}"><span${ntag(p.name)}>${esc(p.name)}</span></a><b>${fmt(p)}</b></li>`).join("")
-    || `<li class="empty">${t("none")}</li>`;
-  const parade = ["fox", "cat", "axolotl", "chick", "penguin", "spider"].filter(s => SPECIES[s])
-    .map((s, i) => sprite(s, ["normal", "flower", "normal", "light", "ice", "cosmic"][i], { scale: 2 })).join("");
+  if (!IDX) buildIdx();
+  const P = DATA.players.filter(p => !p.hidden), N = 5;
+  const top = (key, show) => { const l = P.filter(p => key(p) > 0).sort((a, b) => key(b) - key(a));
+    return `<ol>${l.slice(0, 10).map((p, i) => `<li${i >= N ? ' class="hm-more"' : ""}><a href="#player=${encodeURIComponent(p.name)}"><span${ntag(p.name)}>${esc(p.name)}</span></a><b>${show(p)}</b></li>`).join("") || `<li class="empty">${t("none")}</li>`}</ol>`; };
+  // the newest special finds: shiny, legendary, rare hat colour or special look
+  const special = IDX.all.filter(c => c.finder !== "-" && vis(c.finder) && (c.shiny || isLegSp(c.species) || (c.xmas && c.xmas !== "red" && c.xmas !== true) || looksOf(c).length)).sort((a, b) => a.time < b.time ? 1 : -1).slice(0, 6);
+  const known = foundSp(), miss = ORDER.length - known.size;
+  const S = streamList(), s = S[S.length - 1]; let stream = "";
+  if (s) {
+    const pub = s.finds.filter(f => vis(f.c.finder)), [best] = Object.entries(countBy(pub, f => f.c.finder)).sort((a, b) => b[1] - a[1]);
+    const rare = pub.map(f => ({ c: f.c, o: critterOdds(f.c).odds })).filter(x => isFinite(x.o)).sort((a, b) => b.o - a.o)[0];
+    stream = `<section class="board hm-stream"><h3>📅 ${L("Last stream", "Letzter Stream")} <small>${new Date(s.a).toLocaleDateString(LANG, { weekday: "long", day: "numeric", month: "long" })}</small></h3>
+      <div class="hm-big"><b>${fmt(s.finds.length)}</b> ${L("critters found", "Critter gefunden")}</div>
+      ${best ? `<p>🥇 ${L("Most finds:", "Meiste Funde:")} <b>${esc(best[0])}</b> (${best[1]})</p>` : ""}
+      ${rare ? `<a class="hm-rare" href="#critter=${rare.c.gid}">${sprite(rare.c.species, variantOf(rare.c), { scale: 2, shiny: rare.c.shiny, xmas: rare.c.xmas, mod: rare.c.mods })}<span>💎 ${L("Rarest find", "Seltenster Fund")}<b>${esc(critterName(rare.c))}</b><small>${t("oneIn", oneIn(rare.o))} · ${esc(rare.c.finder)}</small></span></a>` : ""}
+      <a class="hm-link" href="#recap">${L("All streams →", "Alle Streams →")}</a></section>`;
+  }
   $("#app").innerHTML = `
     ${SEEN_HOWTO ? "" : `<div class="newbar"><a href="#howto">🐾 <b>${L("New here?", "Neu hier?")}</b> ${L("What Critters is and how to play →", "Was Critters ist und wie man spielt →")}</a><button class="newbar-x" aria-label="close">✕</button></div>`}
-    <section class="hero"><div><h1>🐾 Critterdex</h1><p>${t("tagline", ORDER.length)}</p>
-      <p style="margin-top:8px">${P.length} ${t("players")}</p></div><div class="parade">${parade}</div></section>
-    <h2>🏆</h2>
-    <div class="boards">
-      <div class="board"><h3>📖 ${t("species")}</h3><ol>${top(p => p.speciesSet.size * 1e6 + p.list.length, p => p.speciesSet.size + "/" + ORDER.length)}</ol></div>
-      <div class="board"><h3>✨ ${t("shinies")}</h3><ol>${top(p => p.shinyCount, p => p.shinyCount)}</ol></div>
-      <div class="board"><h3>✨ ${t("dust")}</h3><ol>${top(p => p.stardust, p => p.stardust.toLocaleString(LANG))}</ol></div>
-      ${P.some(p => berries(p) > 0) ? `<div class="board"><h3>🍓 ${t("mostBerries")}</h3><ol>${top(berries, p => "🍓 " + fmt(berries(p)))}</ol></div>` : ""}
-    </div>`;
+    <div class="hm-top"><section class="hm-now" id="hm-now"></section><section class="board hm-me" id="hm-me"></section></div>
+    ${special.length ? `<h2>✨ ${L("Latest special finds", "Neueste besondere Funde")}</h2><div class="hm-special">${special.map(c => `<a href="#critter=${c.gid}" class="${c.shiny ? "isshiny" : isLegSp(c.species) ? "isleg" : ""}">
+      <div class="hm-pic">${sprite(c.species, variantOf(c), { scale: 3, shiny: c.shiny, xmas: c.xmas, mod: c.mods })}</div><b>${esc(critterName(c))}</b><small>${esc(c.finder)}<br>${ago(Date.now() - new Date(c.time))}</small></a>`).join("")}</div>` : ""}
+    <div class="hm-two"><section class="board"><h3>📖 ${L("Found by all of us", "Von uns allen gefunden")} <small>${miss ? L(`${miss} still missing`, `${miss} ${miss === 1 ? "fehlt" : "fehlen"} noch`) : "✅"}</small></h3>
+      <div class="hm-big"><b>${known.size}</b>/${ORDER.length}</div><div class="bar"><i style="width:${100 * known.size / ORDER.length}%"></i></div>
+      <div class="hm-dex">${ORDER.map(x => `<span title="${known.has(x) ? esc(nm(SPECIES[x].name)) : "???"}">${sprite(x, "normal", { scale: 1, unknown: !known.has(x) })}</span>`).join("")}</div></section>${stream}</div>
+    <h2>🏆 ${t("home")} <small>${DATA.players.length} ${t("players")}</small></h2>
+    <div class="boards hm-boards">
+      <div class="board"><h3>📖 ${t("species")}</h3>${top(p => p.speciesSet.size * 1e6 + p.list.length, p => p.speciesSet.size + "/" + ORDER.length)}</div>
+      <div class="board"><h3>✨ ${t("shinies")}</h3>${top(p => p.shinyCount, p => p.shinyCount)}</div>
+      <div class="board"><h3>💫 ${t("dust")}</h3>${top(p => p.stardust, p => p.stardust.toLocaleString(LANG))}</div>
+      ${P.some(p => berries(p) > 0) ? `<div class="board"><h3>🍓 ${t("mostBerries")}</h3>${top(berries, p => "🍓 " + fmt(berries(p)))}</div>` : ""}
+    </div><button class="chip hm-all" id="hm-all">${L("Show top 10", "Top 10 zeigen")}</button>`;
+  renderNow(); renderMe(); habCountdown();
+  $("#hm-all").onclick = e => { const on = $("#app").querySelector(".hm-boards").classList.toggle("all"); e.target.textContent = on ? L("Show top 5", "Top 5 zeigen") : L("Show top 10", "Top 10 zeigen"); };
   const nx = $("#app").querySelector(".newbar-x");
   if (nx) nx.onclick = () => { markHowto(); nx.parentElement.remove(); };
 }
@@ -624,7 +774,11 @@ document.addEventListener("click", e => {
     : `<small>${esc(L("None of these critters loves that yet. Maybe the next one!", "Das liebt hier noch niemand. Vielleicht der Nächste!"))}</small>`;
 });
 
-let FILTER = "all", SHOWN = 120;
+let SHOWN = 120;
+// the collection on a profile: filters + sorting (sort stays when you visit another profile)
+const INV = { q: "", sp: "", el: "*", hab: "", kinds: [], sort: "new" };
+const invReset = o => Object.assign(INV, { q: "", sp: "", el: "*", hab: "", kinds: [] }, o);
+const invFiltered = () => !!(INV.q || INV.sp || INV.el !== "*" || INV.hab || INV.kinds.length);
 function showPlayer(name) {
   const p = DATA.players.find(x => x.name.toLowerCase() === name.toLowerCase());
   if (!p) { $("#app").innerHTML = `<p class="empty">${esc(t("notfound", name))}</p>`; return; }
@@ -680,11 +834,11 @@ function showPlayer(name) {
     ${playerStats(p)}
     ${skillTree(p)}
     ${duelHistory(p)}
-    <h2 id="coll">🎒 ${t("coll")} <small>${t("newest")}</small></h2>
-    <div class="filters" id="filters"></div><div class="list" id="list"></div>
+    <h2 id="coll">🎒 ${t("coll")}</h2>
+    <div id="filters"></div><div class="list" id="list"></div>
     <button class="more" id="more">${t("more")}</button>`;
 
-  FILTER = "all"; SHOWN = 120; SHOW_P = p;
+  invReset(); SHOWN = 120; SHOW_P = p;
   renderFilters(p); renderList(p); cooldownBar();
   if (PENDING_CARD != null) openPendingCard();
   $("#app").querySelectorAll(".tile[data-species]").forEach(b => b.onclick = e => { e.stopPropagation(); openPop(b, p); });
@@ -781,7 +935,7 @@ function openPop(btn, p) {
   el.querySelector(".pop-zoom").onclick = () => zoom(s, POP.cur, el.querySelector(".pop-kind").textContent);
   el.querySelector(".pop-all").onclick = () => {
     closePop();
-    FILTER = "sp:" + s; SHOWN = 120; renderFilters(p); renderList(p);
+    invReset({ sp: s }); SHOWN = 120; renderFilters(p); renderList(p);
     $("#coll").scrollIntoView({ behavior: "smooth" });
   };
   const r = el.getBoundingClientRect();
@@ -790,17 +944,26 @@ function openPop(btn, p) {
 // ---------- find chances (same rules as RollSpecies in the game) ----------
 const RW = { common: 60, uncommon: 30, rare: 18 };
 let HABODDS = null;
-function habOdds(h) {                                    // species -> chance per critter found in habitat h
+// which line-up was live at a find's time: META.habitat_history keeps the old ones (until = when it ended); null = today's
+function lineupAt(time) {
+  const H = META.habitat_history || [], t = time ? String(time) : "";
+  if (!t) return -1;
+  for (let i = 0; i < H.length; i++) if (t < H[i].until) return i;
+  return -1;
+}
+function habOdds(h, time) {                              // species -> chance per critter found in habitat h (at that time; default: today)
   if (!HABODDS) HABODDS = {};
-  if (HABODDS[h]) return HABODDS[h];
-  const mem = ORDER.filter(s => (SPECIES[s].habitats || []).includes(h));
-  const leg = mem.filter(s => SPECIES[s].rarity === "legendary"), norm = mem.filter(s => SPECIES[s].rarity !== "legendary");
+  const i = lineupAt(time), key = h + "|" + i;
+  if (HABODDS[key]) return HABODDS[key];
+  const old = i >= 0 ? META.habitat_history[i] : null, rar = s => old ? old.rarity[s] : SPECIES[s].rarity;
+  const mem = old ? (old.habitats[h] || []).filter(s => SPECIES[s]) : ORDER.filter(s => (SPECIES[s].habitats || []).includes(h));
+  const leg = mem.filter(s => rar(s) === "legendary"), norm = mem.filter(s => rar(s) !== "legendary");
   const pl = leg.length ? (h === "starfall_peak" ? 3 : 2) / 256 : 0;          // legendary roll first
-  const tot = norm.reduce((a, s) => a + RW[SPECIES[s].rarity], 0), out = {};
-  norm.forEach(s => out[s] = (1 - pl) * RW[SPECIES[s].rarity] / tot);
+  const tot = norm.reduce((a, s) => a + RW[rar(s)], 0), out = {};
+  norm.forEach(s => out[s] = (1 - pl) * RW[rar(s)] / tot);
   const whale = h === "starfall_peak" && leg.includes("star_whale");
   leg.forEach(s => out[s] = (whale ? pl / 2 : pl) / leg.length + (whale && s === "star_whale" ? pl / 2 : 0));
-  return HABODDS[h] = out;
+  return HABODDS[key] = out;
 }
 function oddsList(s) {
   return (SPECIES[s].habitats || []).filter(h => META.habitats[h]).map(h => [h, habOdds(h)[s] || 0]).filter(([, q]) => q).sort((a, b) => b[1] - a[1]);
@@ -831,7 +994,7 @@ function openUnknownPop(btn, s) {
 }
 
 // 🌦️ weather: 20 minutes in which one element gets extra weight (the bot's WEATHER_WEIGHT and Weathers: change both together)
-const WEATHER = { rain: ["🌧️", "water", "Rain", "Regen"], snow: ["🌨️", "ice", "Snow", "Schnee"], thunder: ["⛈️", "storm", "Thunderstorm", "Gewitter"] }, WEATHER_WEIGHT = 4;
+let WEATHER = { rain: ["🌧️", "water", "Rain", "Regen"], snow: ["🌨️", "ice", "Snow", "Schnee"], thunder: ["⛈️", "storm", "Thunderstorm", "Gewitter"] }, WEATHER_WEIGHT = 4;   // replaced by META.weathers (read from the game code)
 function weatherNow() {
   const w = DATA && DATA.weather;
   return w && WEATHER[w.kind] && new Date(w.until) > new Date() ? w : null;
@@ -858,6 +1021,7 @@ function showHabitats() {
     const els = Object.entries(e).sort((a, b) => b[1] - a[1]).map(([k, q]) => `<span class="elc${k && k === v.boost ? " boost" : ""}" title="${k ? esc(nm(META.elements[k])) : t("normal")}">${k ? META.elements[k].icon : "⚪"} ${pct1(q)}</span>`).join("");
     const facts = [
       v.boost ? `${META.elements[v.boost].icon} ${esc(L(nm(META.elements[v.boost]) + " critters more often", nm(META.elements[v.boost]) + "-Critter häufiger"))}` : "",
+      (v.weather || []).length ? `🌦️ ${esc(L("Weather here:", "Wetter hier:"))} ${v.weather.filter(w => WEATHER[w]).map(w => `<span title="${esc(L(WEATHER[w][2], WEATHER[w][3]) + " → " + nm(META.elements[WEATHER[w][1]]))}">${WEATHER[w][0]}${META.elements[WEATHER[w][1]].icon}</span>`).join(" ")}` : "",
       v.stardust_mult > 1 ? `✨ ${esc(L("Stardust ×" + v.stardust_mult, "Sternenstaub ×" + v.stardust_mult))}` : "",
       sf ? `🌠 ${esc(L("rare: about 1 in 13 changes (~ every 10 h), every critter lives here, cosmic only here, the Star Whale most often", "selten: etwa jeder 13. Wechsel (~ alle 10 Std.), hier lebt jeder Critter, Kosmisch nur hier, der Sternenwal am häufigsten"))}`
          : `🔁 ${esc(L(`comes up about 1 in ${Math.round(normal * 13 / 12)} changes`, `kommt etwa bei jedem ${Math.round(normal * 13 / 12)}. Wechsel`))}`,
@@ -890,8 +1054,8 @@ function showHabitats() {
 // ---------- ⬇ animated GIF of one critter (its colour, shiny, hat), made in the browser ----------
 const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 async function downloadGif(s, c) {
-  const img = await loadImg(`sprites/${s}.png`);
-  const fs = img.width / 8, row = Math.max(0, (META.sprite_rows || []).indexOf(variantOf(c)));
+  const img = await loadImg(`sprites/${s}.png?r=${META.sprite_rows.length}`);
+  const fs = img.width / 8, row = rowOf(c);
   let hat = null;
   if (c.xmas) try { hat = await loadImg(`sprites/hats/${s}.png`); } catch (e) { hat = null; }
   const k = Math.max(2, Math.round(256 / fs));                              // about 256 px wide
@@ -919,8 +1083,8 @@ function saveGif(bytes, c, ext = "gif") {
 // GIF with the website's effects drawn in: element glow + particles, shiny twinkles, hat, and the special looks.
 // Glow and ghost need soft edges, so this one has the site's dark background.
 async function downloadGifFx(s, c, apng = false, still = false) {        // still: only the first frame, returned as a canvas (critter cards)
-  const img = await loadImg(`sprites/${s}.png`);
-  const variant = variantOf(c), fs = img.width / 8, row = Math.max(0, (META.sprite_rows || []).indexOf(variant));
+  const img = await loadImg(`sprites/${s}.png?r=${META.sprite_rows.length}`);
+  const variant = variantOf(c), fs = img.width / 8, row = rowOf(c);
   let hat = null;
   if (c.xmas) try { hat = await loadImg(`sprites/hats/${s}.png`); } catch (e) { hat = null; }
   const mods = looksOf(c), glowCol = META.element_glow[variant] || "";      // like the site: only element critters glow
@@ -1394,7 +1558,7 @@ function rareMoments() {
 function critterOdds(c) {
   if (!IDX) buildIdx();
   const sp = SPECIES[c.species];
-  const pSp = habOdds(c.habitat)[c.species] || (sp.rarity === "legendary" ? 1 / 128 : (IDX.freq[c.habitat + "|" + c.species] || 1) / (IDX.habTot[c.habitat] || 1));
+  const pSp = habOdds(c.habitat, c.time)[c.species] || (sp.rarity === "legendary" ? 1 / 128 : (IDX.freq[c.habitat + "|" + c.species] || 1) / (IDX.habTot[c.habitat] || 1));
   const pEl = elOdds(c.habitat, false, parseFx(c.fx).weather)[c.element || ""] || (IDX.elTot[c.element] || 1) / IDX.total, pSh = c.shiny ? 1 / 256 : 255 / 256;
   const pHat = !c.xmas ? 1 : (c.xmas === true || c.xmas === "red") ? 63 / 64 / 16 : 1 / 64 / 3;
   // what helped this find (lure, bait, charm, swarm, paint) makes it less of a surprise
@@ -1421,17 +1585,38 @@ const DB = { q: "", sp: "", el: "*", hab: "", kinds: [], sort: "new", shown: 120
 function dbAll() {
   return DATA.players.filter(p => !p.hidden).flatMap(p => p.list.map(c => ({ c, who: p.name, p })));
 }
+// everything a critter can be, as [key, label]; callers only show what exists, so nothing secret gets revealed before someone finds it
+function critterKinds() {
+  return [["shiny", "✨ Shiny"], ["legendary", "👑 " + L("Legendary", "Legendär")], ["xmas", "🎅 " + L("Christmas hat", "Weihnachtsmütze")],
+    ...HAT_COLORS.slice(1).map(h => ["hat:" + h, "🎅 " + L({ blue: "blue hat", pink: "pink hat", cyan: "cyan hat" }[h], { blue: "blaue Mütze", pink: "rosa Mütze", cyan: "türkise Mütze" }[h])]),
+    ...Object.keys(LOOKS).map(m => ["look:" + m, LOOKS[m][0] + " " + L({ tiny: "Tiny", giant: "Giant", retro: "Retro", holo: "Holo", ghost: "Ghost", glitch: "Glitched" }[m], { tiny: "Winzig", giant: "Riesig", retro: "Retro", holo: "Holo", ghost: "Geist", glitch: "Glitched" }[m])]),
+    ["nick", "🏷️ " + L("has a nickname", "hat einen Spitznamen")]];
+}
+// two things one critter can never be at once: it wears one hat and has one size
+function kindsClash(a, b) {
+  const size = k => k === "look:tiny" || k === "look:giant";
+  return a !== b && ((a.startsWith("hat:") && b.startsWith("hat:")) || (size(a) && size(b)));
+}
+const isLegSp = s => !!SPECIES[s] && SPECIES[s].rarity === "legendary";
+const kindImpossible = (k, on, sp) => on.some(x => kindsClash(k, x)) || (k === "legendary" && !!sp && !isLegSp(sp));
+function setChip(b, on, off, why) {
+  b.classList.toggle("on", on); b.classList.toggle("off", !on && off); b.disabled = !on && off;
+  b.title = !on && off ? why : "";
+}
+function legSpeciesOnly(sel, kinds) {                        // "Legendary" is on: only legendary species can be picked
+  [...sel.options].forEach(o => { o.disabled = !!o.value && kinds.includes("legendary") && !isLegSp(o.value); });
+}
+function dbChips() {
+  $("#app").querySelectorAll(".db-k .chip").forEach(x => { const k = x.dataset.k;
+    setChip(x, k ? DB.kinds.includes(k) : !DB.kinds.length, !!k && kindImpossible(k, DB.kinds, DB.sp), L("Can't be combined with your selection", "Geht nicht zusammen mit deiner Auswahl")); });
+  legSpeciesOnly($("#db-sp"), DB.kinds);
+}
 function showDb() {
   const all = dbAll(), has = f => all.some(x => f(x.c));
-  const isLeg = c => SPECIES[c.species] && SPECIES[c.species].rarity === "legendary";
   const spSeen = ORDER.filter(sp => all.some(x => x.c.species === sp)).sort((a, b) => nm(SPECIES[a].name).localeCompare(nm(SPECIES[b].name), LANG));
   const habSeen = Object.keys(META.habitats).filter(h => all.some(x => x.c.habitat === h));
   // kinds: only what exists somewhere, so nothing secret gets revealed before someone finds it
-  const kinds = [["", L("Everything", "Alles")], ["shiny", "✨ Shiny"], ["legendary", "👑 " + L("Legendary", "Legendär")], ["xmas", "🎅 " + L("Christmas hat", "Weihnachtsmütze")],
-    ...HAT_COLORS.slice(1).map(h => ["hat:" + h, "🎅 " + L({ blue: "blue hat", pink: "pink hat", cyan: "cyan hat" }[h], { blue: "blaue Mütze", pink: "rosa Mütze", cyan: "türkise Mütze" }[h])]),
-    ...Object.keys(LOOKS).map(m => ["look:" + m, LOOKS[m][0] + " " + L({ tiny: "Tiny", giant: "Giant", retro: "Retro", holo: "Holo", ghost: "Ghost", glitch: "Glitched" }[m], { tiny: "Winzig", giant: "Riesig", retro: "Retro", holo: "Holo", ghost: "Geist", glitch: "Glitched" }[m])]),
-    ["nick", "🏷️ " + L("has a nickname", "hat einen Spitznamen")]]
-    .filter(([k]) => !k || has(c => dbMatchKind(c, k)));
+  const kinds = [["", L("Everything", "Alles")], ...critterKinds()].filter(([k]) => !k || has(c => dbMatchKind(c, k)));
   const opt = (v, l, cur) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(l)}</option>`;
   $("#app").innerHTML = `<section class="board db">
     <h2>🔎 ${L("Database", "Datenbank")}</h2>
@@ -1445,15 +1630,15 @@ function showDb() {
     </div>
     <div class="filters db-k">${kinds.map(([k, l]) => `<button class="chip ${(k ? DB.kinds.includes(k) : !DB.kinds.length) ? "on" : ""}" data-k="${esc(k)}">${esc(l)}</button>`).join("")}</div>
     <div class="db-n" id="db-n"></div><div class="list" id="db-list"></div></section>`;
-  const upd = () => { DB.shown = 120; dbRender(); };
+  const upd = () => { DB.shown = 120; dbChips(); dbRender(); };
   $("#db-q").oninput = e => { DB.q = e.target.value; upd(); };
   for (const [id, k] of [["db-sp", "sp"], ["db-el", "el"], ["db-hab", "hab"], ["db-sort", "sort"]]) $("#" + id).onchange = e => { DB[k] = e.target.value; upd(); };
   $("#app").querySelectorAll(".db-k .chip").forEach(b => b.onclick = () => {
     // several chips can be on at once: a critter must match all of them ("Everything" clears them)
     const k = b.dataset.k;
     DB.kinds = !k ? [] : DB.kinds.includes(k) ? DB.kinds.filter(x => x !== k) : [...DB.kinds, k];
-    $("#app").querySelectorAll(".db-k .chip").forEach(x => x.classList.toggle("on", x.dataset.k ? DB.kinds.includes(x.dataset.k) : !DB.kinds.length)); upd(); });
-  dbRender();
+    upd(); });
+  dbChips(); dbRender();
 }
 function dbMatchKind(c, k) {
   if (k === "shiny") return c.shiny;
@@ -1461,6 +1646,7 @@ function dbMatchKind(c, k) {
   if (k === "xmas") return !!c.xmas;
   if (k.startsWith("hat:")) return c.xmas === k.slice(4);
   if (k.startsWith("look:")) return looksOf(c).includes(k.slice(5));
+  if (k === "looks") return looksOf(c).length > 0;
   if (k === "nick") return !!c.nick;
   return true;
 }
@@ -1967,15 +2153,30 @@ function playerStats(p) {
 }
 
 function renderFilters(p) {
-  const isLeg = c => SPECIES[c.species] && SPECIES[c.species].rarity === "legendary";
-  const chips = [["all", t("all")], ["shiny", "✨ " + t("shiny")],
-    ...(p.list.some(isLeg) ? [["legendary", "👑 " + L("Legendary", "Legendär")]] : []),
-    ...(p.list.some(c => looksOf(c).length) ? [["looks", "🌟 " + L("Special looks", "Besondere Looks")]] : []),
-    ...(p.list.some(c => c.xmas) ? [["xmas", "🎅 " + L("Christmas hat", "Weihnachtsmütze")]] : []),
-    ...Object.entries(META.elements).filter(([e]) => p.list.some(c => c.element === e)).map(([e, v]) => ["el:" + e, v.icon + " " + nm(v)])];
-  if (FILTER.startsWith("sp:")) chips.push([FILTER, nm(SPECIES[FILTER.slice(3)].name)]);
-  $("#filters").innerHTML = chips.map(([k, l]) => `<button class="chip ${k === FILTER ? "on" : ""}" data-k="${k}">${esc(l)}</button>`).join("");
-  $("#filters").querySelectorAll(".chip").forEach(b => b.onclick = () => { FILTER = b.dataset.k; SHOWN = 120; renderFilters(p); renderList(p); });
+  const has = f => p.list.some(f), opt = (v, l, cur) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(l)}</option>`;
+  const spSeen = ORDER.filter(x => p.speciesSet.has(x)).sort((a, b) => nm(SPECIES[a].name).localeCompare(nm(SPECIES[b].name), LANG));
+  const kinds = [...critterKinds(), ["looks", "🌟 " + L("Special looks", "Besondere Looks")], ["fed", "🍽️ " + L("Fed", "Gefüttert")], ["dupe", "🔁 " + L("Duplicates", "Doppelte")]]
+    .filter(([k]) => has(c => invMatchKind(p, c, k)));
+  const sorts = [["new", L("Newest first", "Neueste zuerst")], ["old", L("Oldest first", "Älteste zuerst")], ["rare", L("Rarest first", "Seltenste zuerst")], ["common", L("Most common first", "Häufigste zuerst")],
+    ["name", L("Name A–Z", "Name A–Z")], ["dex", L("Critterdex order", "Critterdex-Reihenfolge")], ["most", L("Most owned species first", "Meiste einer Art zuerst")],
+    ["el", L("By element", "Nach Element")], ["hab", L("By habitat", "Nach Lebensraum")], ["fed", L("Most fed first", "Meistgefüttert zuerst")]];
+  $("#filters").innerHTML = `<div class="db-f">
+      <input id="inv-q" type="search" placeholder="${esc(L("Name, nickname or #number…", "Name, Spitzname oder #Nummer…"))}" value="${esc(INV.q)}">
+      <select id="inv-sp">${opt("", L("All species", "Alle Arten"), INV.sp)}${spSeen.map(x => opt(x, nm(SPECIES[x].name), INV.sp)).join("")}</select>
+      <select id="inv-el">${opt("*", L("All elements", "Alle Elemente"), INV.el)}${opt("", L("No element", "Kein Element"), INV.el)}${Object.entries(META.elements).filter(([e]) => has(c => c.element === e)).map(([e, v]) => opt(e, v.icon + " " + nm(v), INV.el)).join("")}</select>
+      <select id="inv-hab">${opt("", L("All habitats", "Alle Lebensräume"), INV.hab)}${Object.keys(META.habitats).filter(h => has(c => c.habitat === h)).map(h => opt(h, META.habitats[h].icon + " " + nm(META.habitats[h]), INV.hab)).join("")}</select>
+      <select id="inv-sort" aria-label="${esc(L("Sort", "Sortieren"))}">${sorts.map(([v, l]) => opt(v, "↕ " + l, INV.sort)).join("")}</select>
+    </div>
+    <div class="filters">${[["", t("all")], ...kinds].map(([k, l]) => `<button class="chip" data-k="${esc(k)}">${esc(l)}</button>`).join("")}</div><div class="db-n" id="inv-n"></div>`;
+  const upd = () => { SHOWN = 120; invChips(p); renderList(p); };
+  $("#inv-q").oninput = e => { INV.q = e.target.value; upd(); };
+  for (const k of ["sp", "el", "hab", "sort"]) $("#inv-" + k).onchange = e => { INV[k] = e.target.value; upd(); };
+  $("#filters").querySelectorAll(".chip").forEach(b => b.onclick = () => {
+    const k = b.dataset.k;
+    if (!k) { invReset(); renderFilters(p); SHOWN = 120; renderList(p); return; }           // "All" clears everything
+    INV.kinds = INV.kinds.includes(k) ? INV.kinds.filter(x => x !== k) : [...INV.kinds, k]; upd();
+  });
+  invChips(p);
   // the profile's ✨ / 👑 / 🌟 boxes open a luck pop-up
   document.querySelectorAll(".stat-f").forEach(b => b.onclick = b.onkeydown = ev => {
     if (ev.type === "keydown" && ev.key !== "Enter") return;
@@ -2070,7 +2271,7 @@ function luckPop(p, kind) {
     lines.push(L(`${p.sinceShiny} explores since the last shiny (on average one comes every 256).`, `${p.sinceShiny} Erkundungen seit dem letzten Shiny (im Schnitt kommt alle 256 eins).`));
   } else if (kind === "legendary") {
     list = p.list.filter(isLeg); k = own.filter(isLeg).length;
-    probOf = c => Object.entries(habOdds(c.habitat)).filter(([s]) => SPECIES[s].rarity === "legendary").reduce((b, [, v]) => b + v, 0);
+    probOf = c => Object.entries(habOdds(c.habitat, c.time)).filter(([s]) => isLegSp(s)).reduce((b, [, v]) => b + v, 0);
     hitOf = isLeg;
     lam = own.reduce((a, c) => a + probOf(c), 0);
     icon = "👑"; title = L("Legendaries", "Legendäre");
@@ -2102,7 +2303,7 @@ function luckPop(p, kind) {
   const close = () => z.remove();
   z.onclick = e => { if (e.target === z || e.target.closest(".luck-x")) close(); };
   document.addEventListener("keydown", function esc1(e) { if (e.key === "Escape") { close(); document.removeEventListener("keydown", esc1); } });
-  const toList = () => { close(); FILTER = kind; SHOWN = 120; renderFilters(p); renderList(p); };
+  const toList = () => { close(); invReset({ kinds: [kind] }); SHOWN = 120; renderFilters(p); renderList(p); };
   z.querySelectorAll(".luck-c").forEach(b => b.onclick = () => {
     toList();
     const it = document.querySelector(`#list .item[data-num="${b.dataset.num}"]`);
@@ -2113,11 +2314,50 @@ function luckPop(p, kind) {
   luckChartHover(z);
 }
 
+const kindKey = c => [c.species, c.element || "", c.shiny ? 1 : 0].join("|");
+function invMatchKind(p, c, k) {
+  if (k === "fed") return c.fed > 0;
+  if (k === "dupe") {                                       // same species, element and shiny more than once
+    if (!p.kindN || p.kindNOf !== p.list) { p.kindN = countBy(p.list, kindKey); p.kindNOf = p.list; }
+    return p.kindN[kindKey(c)] > 1;
+  }
+  return dbMatchKind(c, k);
+}
+function invRows(p, o) {
+  const q = o.q.trim().toLowerCase(), num = /^#?\d+$/.test(q) ? +q.replace("#", "") : 0;
+  return p.list.filter(c => (!o.sp || c.species === o.sp) && (o.el === "*" || (c.element || "") === o.el) && (!o.hab || c.habitat === o.hab)
+    && o.kinds.every(k => invMatchKind(p, c, k))
+    && (!q || c.num === num || critterName(c).toLowerCase().includes(q) || (c.nick || "").toLowerCase().includes(q)
+      || (SPECIES[c.species].name.en + " " + SPECIES[c.species].name.de).toLowerCase().includes(q)));
+}
+// grey out what can't be added: impossible together, or nothing in this collection would be left
+function invChips(p) {
+  $("#filters").querySelectorAll(".chip").forEach(b => { const k = b.dataset.k;
+    if (!k) return setChip(b, !invFiltered(), false, "");
+    const no = kindImpossible(k, INV.kinds, INV.sp);
+    setChip(b, INV.kinds.includes(k), no || !invRows(p, { ...INV, kinds: [...INV.kinds, k] }).length,
+      no ? L("Can't be combined with your selection", "Geht nicht zusammen mit deiner Auswahl") : L("No critter here has this combination", "Kein Critter hier hat diese Kombination"));
+  });
+  for (const [k, all] of [["sp", ""], ["el", "*"], ["hab", ""]]) {
+    const left = new Set(invRows(p, { ...INV, [k]: all }).map(c => k === "sp" ? c.species : k === "el" ? c.element || "" : c.habitat));
+    [...$("#inv-" + k).options].forEach(o => { o.disabled = o.value !== all && o.value !== INV[k] && !left.has(o.value); });
+  }
+}
+function invSort(p, rows) {
+  const desc = f => { const v = new Map(rows.map(c => [c, f(c)])); return (a, b) => (v.get(a) === v.get(b) ? 0 : v.get(b) > v.get(a) ? 1 : -1) || b.num - a.num; };
+  const dex = c => ORDER.indexOf(c.species), elO = ["", ...Object.keys(META.elements)], habO = Object.keys(META.habitats), name = c => nm(SPECIES[c.species].name);
+  const n = INV.sort === "most" ? countBy(p.list, c => c.species) : null;
+  const by = { new: (a, b) => b.num - a.num, old: (a, b) => a.num - b.num, rare: desc(c => critterOdds(c).odds), common: desc(c => -critterOdds(c).odds),
+    name: (a, b) => name(a).localeCompare(name(b), LANG) || (a.element || "").localeCompare(b.element || "") || b.num - a.num,
+    dex: (a, b) => dex(a) - dex(b) || elO.indexOf(a.element || "") - elO.indexOf(b.element || "") || b.num - a.num,
+    most: (a, b) => n[b.species] - n[a.species] || dex(a) - dex(b) || b.num - a.num,
+    el: (a, b) => (!a.element - !b.element) || elO.indexOf(a.element || "") - elO.indexOf(b.element || "") || dex(a) - dex(b) || b.num - a.num,
+    hab: (a, b) => habO.indexOf(a.habitat) - habO.indexOf(b.habitat) || b.num - a.num, fed: (a, b) => (b.fed || 0) - (a.fed || 0) || b.num - a.num };
+  return rows.sort(by[INV.sort] || by.new);
+}
 function renderList(p) {
-  const f = FILTER;
-  const rows = p.list.filter(c => f === "all" || (f === "shiny" && c.shiny) || (f === "legendary" && SPECIES[c.species] && SPECIES[c.species].rarity === "legendary")
-    || (f === "looks" && looksOf(c).length) || (f === "xmas" && c.xmas) || (f.startsWith("el:") && c.element === f.slice(3))
-    || (f.startsWith("sp:") && c.species === f.slice(3))).slice().reverse();
+  const rows = invSort(p, invRows(p, INV));
+  $("#inv-n").innerHTML = invFiltered() ? `<b>${rows.length.toLocaleString(LANG)}</b> ${L("of", "von")} ${p.list.length.toLocaleString(LANG)} ${esc(L("critters", "Crittern"))}` : "";
   $("#list").innerHTML = rows.slice(0, SHOWN).map(c => {
     const h = META.habitats[c.habitat];
     return `<div class="item ${c.shiny ? "isshiny" : ""}" data-num="${c.num}" tabindex="0">${sprite(c.species, variantOf(c), { scale: 2, shiny: c.shiny, xmas: c.xmas, mod: c.mods })}

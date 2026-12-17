@@ -30,7 +30,7 @@
   .shadow { position: absolute; left: 15%; right: 15%; bottom: -3px; height: 7px; border-radius: 50%; background: rgba(0, 0, 0, .28); }
 
   .spr { --s: 2.5; --row: 0; width: calc(32px * var(--s)); height: calc(32px * var(--s)); image-rendering: pixelated;
-    background-repeat: no-repeat; background-size: calc(256px * var(--s)) calc(32px * var(--s) * 12);
+    background-repeat: no-repeat; background-size: calc(256px * var(--s)) calc(32px * var(--s) * 22);
     background-position-y: calc(-32px * var(--s) * var(--row)); animation: walk 1.76s steps(8) infinite; }
   .crop.flip { transform: scaleX(-1); }
   .crop .spr { margin-left: calc(-32px * var(--s) * var(--crop, 0)); }
@@ -45,9 +45,10 @@
 <div id="ground"></div>
 <script>
 const Q = new URLSearchParams(location.search);
-const ROWS = ["normal", "shiny", "fire", "water", "nature", "flower", "ice", "storm", "crystal", "light", "shadow", "cosmic"];
+const ROWS = ["normal", "shiny", "fire", "water", "nature", "flower", "ice", "storm", "crystal", "light", "shadow", "cosmic", ...["fire","water","nature","flower","ice","storm","crystal","light","shadow","cosmic"].map(e => "shiny_" + e)];   // shiny + element rows come last
 const GLOW = { ice: "#9fdcff", fire: "#ff9a3c", shadow: "#8a5cc8", nature: "#9be07a", water: "#6fd0ff", storm: "#c8b8ff",
                light: "#fff2b0", crystal: "#7ff0e4", cosmic: "#6f7fff", flower: "#ffd1e3" };
+Object.assign(GLOW, { shiny_fire: "#7fc8ff", shiny_water: "#ff9ad0", shiny_nature: "#ffae5a", shiny_flower: "#ffe27a", shiny_ice: "#d0a8ff", shiny_storm: "#ff7a7a", shiny_crystal: "#ff7a96", shiny_light: "#e8f0ff", shiny_shadow: "#4fd0b0", shiny_cosmic: "#ffc85a" });
 const SIZE = parseFloat(Q.get("size")) || 2.5, MAX = parseInt(Q.get("max")) || 25;
 const STAY = (parseFloat(Q.get("stay")) || 6) * 60000, NAMES = Q.get("names") !== "0";
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -65,8 +66,8 @@ function look(w, d) {
   const key = [d.species, d.element, d.shiny, d.nick, d.crown, d.user, d.mods].join("|");
   if (w.key === key) return;
   w.key = key; w.left = LEFT.has(d.species);
-  const v = d.element || (d.shiny ? "shiny" : "normal");
-  const g = GLOW[d.element] || (d.shiny ? "#ffe27a" : "");
+  const v = d.element ? (d.shiny ? "shiny_" : "") + d.element : d.shiny ? "shiny" : "normal";
+  const g = GLOW[d.element && d.shiny ? "shiny_" + d.element : d.element] || (d.shiny ? "#ffe27a" : "");
   const mods = d.mods || "", leg = d.rarity === "legendary";
   const s = SIZE * (leg ? 1.35 : 1) * (mods.includes("tiny") ? .55 : mods.includes("giant") ? 1.45 : 1);   // 🔍 tiny / 🐘 giant look
   const name = (d.crown ? "👑 " : "") + esc(d.user) + (d.nick ? ` · “${esc(d.nick)}”` : "");
@@ -75,7 +76,7 @@ function look(w, d) {
     sparks += `<i class="spark" style="left:${10 + i * 22}%;top:${(i * 37) % 70}%;animation-delay:${i * .4}s"></i>`;
   w.el.innerHTML = (NAMES ? `<div class="tag${leg ? " leg" : d.shiny ? " shiny" : ""}">${name}</div>` : "") +
     `<div class="body"><div class="shadow"></div><div class="crop" style="${cropStyle(d.species, s)}"><div class="spr${g ? " glow" : ""}" style="--s:${s};--crop:${CROP[d.species] || 0};--row:${Math.max(0, ROWS.indexOf(v))};` +
-    `${g ? `--g:${g};` : ""}background-image:url('sprites/${encodeURIComponent(d.species)}.png')"></div></div>${sparks}</div>`;
+    `${g ? `--g:${g};` : ""}background-image:url('sprites/${encodeURIComponent(d.species)}.png?r=${ROWS.length}')"></div></div>${sparks}</div>`;
   w.spr = w.el.querySelector(".crop");          // turned around as a whole, so a cropped sprite stays cropped
   w.body = w.el.querySelector(".body");
   w.width = 32 * s * (1 - (CROP[d.species] || 0) - (CROP_RIGHT[d.species] || 0));
