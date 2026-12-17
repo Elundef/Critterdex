@@ -714,3 +714,7 @@ button.tile.open { border-color: var(--accent); }
 @media (max-width: 760px) { .hm-top, .hm-two { grid-template-columns: minmax(0, 1fr); } .hm-walk a:nth-child(n+5) { display: none; } }
 @media (max-width: 480px) { .hm-special { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hm-walk { padding: 0 0 22px; } .hm-walk .spr { --s: 2 !important; } }
 @media (prefers-reduced-motion: reduce) { .hm-walk a { animation: none; } }
+
+/* hand-pixeled habitat backdrop (bg/<habitat>.png, 240x80) */
+.hm-scene.hm-art { background-size: cover; background-position: center bottom; image-rendering: pixelated; }
+.hm-art .hm-title { text-shadow: 0 2px 0 #0008, 0 0 10px #000c; }

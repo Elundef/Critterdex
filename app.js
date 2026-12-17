@@ -650,6 +650,7 @@ function shopScene(cv) {
 
 // ---------- 🏠 start page ----------
 // sky and ground colours of the little habitat scene
+const HAB_BG = new Set(["sunny_farm", "misty_forest", "blossom_meadow", "neon_alley", "cozy_cottage", "coral_coast", "foggy_swamp", "glacier_peak", "volcano", "crystal_caves", "starfall_peak"]);          // habitats with a hand-pixeled backdrop in bg/ (critters_habbg.py)
 const HAB_SKY = { misty_forest: ["#2c4a4a", "#5f8577", "#2f5a3c"], blossom_meadow: ["#7a6bb8", "#f0a9c8", "#5f9a55"], sunny_farm: ["#4f9ad1", "#f6d98a", "#a98a3f"], neon_alley: ["#1a1238", "#6b2f86", "#33304a"],
   cozy_cottage: ["#4a2f2a", "#a8673f", "#6e452f"], coral_coast: ["#2f7fc0", "#8fd8e8", "#dcc487"], foggy_swamp: ["#2f3f3c", "#7a8f74", "#3f5236"], glacier_peak: ["#5f8fc8", "#cfe8f8", "#eaf5fc"],
   volcano: ["#3a1418", "#c4502f", "#4a2a2a"], crystal_caves: ["#1f2350", "#5a6bd0", "#3a3f78"], starfall_peak: ["#0f0f2e", "#4a3590", "#3a3568"] };
@@ -666,7 +667,7 @@ function renderNow() {
     vi && `👣 ${name(vi.species)} ${L("is visiting", "ist zu Besuch")}`,
     bo && `📜 ${L("Wanted:", "Gesucht:")} ${name(bo.species)}${bo.first && vis(bo.first) ? ` ✅ <small>${L("first found by", "zuerst gefunden von")} ${esc(bo.first)}</small>` : ""}`,
     h.boost && `${META.elements[h.boost].icon} ${L("Most common element:", "Häufigstes Element:")} <b>${esc(nm(META.elements[h.boost]))}</b>`].filter(Boolean);
-  el.innerHTML = `<div class="hm-scene" style="--a:${col[0]};--b:${col[1]};--c:${col[2]}"><div class="hm-title"><small>${L("Right now we're in", "Gerade sind wir hier")}</small><h1>${h.icon} ${esc(nm(h))}</h1><span id="hm-cd"></span></div>
+  el.innerHTML = `<div class="hm-scene${HAB_BG.has(hab) ? " hm-art" : ""}" style="--a:${col[0]};--b:${col[1]};--c:${col[2]}${HAB_BG.has(hab) ? `;background-image:url('bg/${hab}.png')` : ""}"><div class="hm-title"><small>${L("Right now we're in", "Gerade sind wir hier")}</small><h1>${h.icon} ${esc(nm(h))}</h1><span id="hm-cd"></span></div>
       <div class="hm-walk">${show.map((x, i) => `<a href="#habitats" style="--i:${i}" title="${esc(nm(SPECIES[x].name))}">${sprite(x, "normal", { scale: 3 })}</a>`).join("")}</div></div>
     <div class="hm-facts">${facts.map(x => `<span>${x}</span>`).join("")}<a href="#habitats">${L(`${mem.length} critters live here →`, `${mem.length} Critter leben hier →`)}</a></div>`;
 }
