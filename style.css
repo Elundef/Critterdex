@@ -363,6 +363,13 @@ button.tile.open { border-color: var(--accent); }
 .card ul.fx { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 12px; font-size: 13.5px; }
 .card ul.fx li span { display: inline-block; width: 24px; }
 .card ul.fx i { color: var(--dim); }
+/* 🥚 how it was made: the same rolls as on "How to play" (.mk), replayed for one real find */
+.made-box { grid-column: 1 / -1; min-width: 0; border-top: 1px solid var(--line); }
+.made-box h4 small { color: var(--dim); font-weight: 400; margin-left: 4px; }
+.made-box .mk { margin-top: 8px; }
+.made-box .mk-st { padding: 6px 12px 9px; margin-bottom: 6px; }
+.made-box .mk-od { line-height: 1.5; }
+.made-box .hint { margin: 8px 0 0; }
 @media (max-width: 640px) { .card { grid-template-columns: 1fr; } .card dl { grid-template-columns: 1fr; } .card dt { margin-top: 4px; } }
 
 /* nerd corner */
