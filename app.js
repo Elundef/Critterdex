@@ -510,16 +510,6 @@ function makerBlock() {
       <div id="mk-steps">${makerRows()}</div></div>
     <p class="hint">${L("Just for fun: this isn't a real find. It shows the basic odds; skills, buddies, shop items, weather and swarms can change some of them.", "Nur zum Spaß: das ist kein echter Fund. Gezeigt werden die Grundchancen; Skills, Buddys, Shop-Sachen, Wetter und Schwärme können manche davon ändern.")}</p>`;
 }
-// the marker runs back and forth over a bar and stops inside one part (at = 0..1 within it); fast() = jump to the end
-function mkSpin(bar, mark, seg, at, live, fast, tick) {
-  const W = bar.clientWidth, goal = seg.offsetLeft + at * seg.offsetWidth, t0 = performance.now(), turns = 2 + Math.floor(Math.random() * 2);   // thin parts are drawn a bit wider: land inside them
-  mark.style.display = "block";
-  return new Promise(done => { const f = now => {
-    if (!live()) return done();
-    const q = fast() ? 1 : Math.min(1, Math.max(0, (now - t0) / 1100)), e = 1 - Math.pow(1 - q, 3); let pos = (goal + 2 * W * turns * (1 - e)) % (2 * W); if (pos > W) pos = 2 * W - pos;
-    mark.style.left = (q === 1 ? goal : pos) + "px"; if (tick) tick(q === 1);
-    if (q < 1) requestAnimationFrame(f); else done(); }; if (fast()) f(t0); else requestAnimationFrame(f); });
-}
 async function makerPlay() {
   const me = ++MK_RUN, hab = mkHab(), H = META.habitats[hab], stage = $("#mk-stage"), live = () => me === MK_RUN && stage.isConnected;
   const quick = matchMedia("(prefers-reduced-motion: reduce)").matches, wait = ms => new Promise(done => setTimeout(done, quick ? 80 : ms)), R = n => Math.floor(Math.random() * n);
@@ -540,7 +530,13 @@ async function makerPlay() {
     const num = R(n), x = (num + .5) / n, part = parts.find(p => x >= p.a && x < p.b) || parts[parts.length - 1];
     el.classList.add("now");
     bar.innerHTML = parts.map(p => `<span style="flex:${p.w / tot} 1 0;background:${p.col}" title="${esc(p.label)}">${p.b - p.a > .055 ? esc(p.label) : ""}</span>`).join("");
-    await mkSpin(bar, mark, bar.children[parts.indexOf(part)], (x - part.a) / (part.b - part.a), live, () => quick, end => { res.innerHTML = `<span class="mk-num">${end ? num : R(n)}</span>`; });
+    const seg = bar.children[parts.indexOf(part)], W = bar.clientWidth, goal = seg.offsetLeft + (x - part.a) / (part.b - part.a) * seg.offsetWidth;   // thin parts are drawn a bit wider: land inside them
+    const T = quick ? 1 : 1100, t0 = performance.now(), turns = 2 + R(2); mark.style.display = "block";
+    await new Promise(done => { const f = now => {
+      if (!live()) return done();
+      const q = Math.min(1, Math.max(0, (now - t0) / T)), e = 1 - Math.pow(1 - q, 3); let pos = (goal + 2 * W * turns * (1 - e)) % (2 * W); if (pos > W) pos = 2 * W - pos;
+      mark.style.left = (q === 1 ? goal : pos) + "px"; res.innerHTML = `<span class="mk-num">${q === 1 ? num : R(n)}</span>`;
+      if (q < 1) requestAnimationFrame(f); else done(); }; requestAnimationFrame(f); });
     if (!live()) return null;
     el.classList.remove("now"); el.classList.add("done"); if (part.k && part.b - part.a < .02) el.classList.add("win");
     odds *= part.b - part.a; res.innerHTML = `${esc(text(part))} <span class="mk-num">${num}</span>`;
@@ -2449,89 +2445,6 @@ function traitsOf(c) {
   if (!pe || !fo) return "";
   return `😊 <b>${esc(nm(pe))}</b> · ${esc(L("loves", "liebt"))} ${fo.icon} <b>${esc(nm(fo))}</b>`;
 }
-// 🧪 "How it was made": the rolls behind one real find, replayed like on "How to play"; the marker stops on what really happened
-const HATS_START = "2026-12-13T16:50:00Z";           // Christmas hats exist since then (December only)
-// every roll: { hd, sub, parts: [{ k, w, label, col }], k: what happened, text, set: what the critter gets }
-function madeRolls(c) {
-  const fx = parseFx(c.fx), has = k => fx.list.includes(k), sp = SPECIES[c.species], leg = isLegSp(c.species), o = habOdds(c.habitat, c.time), { pSp, pEl } = critterOdds(c);
-  const pct = x => (x * 100).toLocaleString(LANG, { maximumFractionDigits: x < 0.1 ? 1 : 0 }) + "%", one = n => t("oneIn", oneIn(n)), no = L("no", "nein"), rolls = [];
-  const add = (hd, sub, parts, k, text, set) => { const l = parts.filter(p => p.w > 0); if (!l.some(p => p.k === k)) l.push({ ...(parts.find(p => p.k === k) || { k, label: String(k), col: MK_NO }), w: l.reduce((a, p) => a + p.w, 0) / 100 || 1 }); rolls.push({ hd, sub, parts: l, k, text, set }); };
-  const spPart = s => ({ k: s, w: (o[s] || pSp) * (has("bait") && SPECIES[s].rarity === "rare" ? 2 : 1), label: IDX.spN[s] ? nm(SPECIES[s].name) : "???", col: MK_RAR[SPECIES[s].rarity] });
-  const ids = Object.keys(o), legs = ids.filter(isLegSp), norm = ids.filter(s => !isLegSp(s)).sort((a, b) => o[b] - o[a]);
-  const spHd = "🐾 " + L("Which critter?", "Welcher Critter?");
-  if (has("swarm")) add(spHd, L("extra critter from the swarm", "Extra-Critter aus dem Schwarm"), [{ k: c.species, w: 1, label: "🌀 " + nm(sp.name), col: MK_RAR[sp.rarity] }], c.species, L("always the swarm's species", "immer die Art des Schwarms"), { species: c.species });
-  else {
-    const legN = c.habitat === "starfall_peak" ? 3 : legs.length || leg ? 2 : 0;
-    add("👑 " + L("Legendary?", "Legendär?"), L("a tiny chance", "eine winzige Chance"), [{ k: 1, w: legN, label: "👑", col: "#ffd75e" }, { k: 0, w: 256 - legN, label: no, col: MK_NO }], leg ? 1 : 0, leg ? L("YES!", "JA!") + " · " + one(256 / legN) : no, {});
-    const pool = leg ? [...new Set([...legs, c.species])] : [...new Set([...norm, c.species])];       // a visiting legendary isn't on the habitat's own list
-    add(spHd, has("bait") ? "🍖 " + L("bait: rare ones twice as often", "Lockfutter: seltene doppelt so oft") : L("wider = more common", "breiter = häufiger"), pool.map(spPart), c.species,
-      nm(sp.name) + (leg ? (pool.length === 1 ? " · " + L("only one lives here", "hier lebt nur einer") : "") : " · " + pct(pSp)), { species: c.species });
-  }
-  // element: the Lure takes half of the bar; the chameleon paints after a plain roll
-  const paint = has("paint"), eo = elOdds(c.habitat, false, fx.weather), lure = fx.lureon && fx.lureon !== "cosmic" ? fx.lureon : "", got = paint ? "" : c.element || "", wx = WEATHER[fx.weather];
-  const elName = e => META.elements[e].icon + " " + nm(META.elements[e]), elParts = Object.keys(META.elements).filter(e => !(e in eo)).map(e => ({ k: e, w: 0, label: elName(e), col: MK_EL[e] || MK_NO }));
-  const sub = [lure ? "🧲 " + L("Lure active", "Köder aktiv") : "", wx ? wx[0] + " " + L("weather helps one element", "Wetter hilft einem Element") : "", has("fresh") ? "👣 " + L("Fresh Tracks: elements more often", "Frische Spuren: öfter Elemente") : ""].filter(Boolean).join(" · ");
-  add("🌈 " + L("Element?", "Element?"), sub || L("depends on the habitat", "hängt vom Lebensraum ab"), Object.entries(eo).map(([e, w]) => ({ k: e, w: lure ? w / 2 + (e === lure ? .5 : 0) : w, label: e ? elName(e) : L("no element", "kein Element"), col: e ? MK_EL[e] : MK_NO })).concat(elParts),
-    got, got ? elName(got) + " · " + pct(pEl) : no, { element: got });
-  if (paint) add("🎨 " + L("Painted?", "Bemalt?"), L("Graffiti Chameleon buddy", "Graffiti-Chamäleon als Buddy"), ["fire", "water", "nature", "flower", "ice", "storm", "crystal", "light", "shadow"].map(e => ({ k: e, w: 10 / 9, label: elName(e), col: MK_EL[e] })).concat({ k: "", w: 90, label: no, col: MK_NO }), c.element, elName(c.element), { element: c.element });
-  const sh = has("charm") ? 3 : 2;
-  add("✨ Shiny?", has("charm") ? "🍀 " + L("Shiny Charm: ×1.5", "Shiny-Glücksbringer: ×1,5") : L("a tiny chance", "eine winzige Chance"), [{ k: 1, w: sh, label: "✨", col: "#ffd75e" }, { k: 0, w: 512 - sh, label: no, col: MK_NO }], c.shiny ? 1 : 0, c.shiny ? "SHINY! · " + one(512 / sh) : no, { shiny: c.shiny });
-  if (c.xmas || (c.time >= HATS_START && new Date(c.time).getMonth() === 11)) {
-    const col = c.xmas === true ? "red" : c.xmas || 0, hat = { blue: L("blue", "blau"), pink: "pink", cyan: L("cyan", "türkis"), red: L("red", "rot") };
-    add("🎅 " + L("Christmas hat?", "Weihnachtsmütze?"), L("only in December", "nur im Dezember"), [["blue", 16 / 3, "#4a7dff"], ["pink", 16 / 3, "#ff7ac0"], ["cyan", 16 / 3, "#3fd6e0"], ["red", 63, "#d8343f"]].map(([k, w, cl]) => ({ k, w, col: cl, label: hat[k] })).concat({ k: 0, w: 945, label: no, col: MK_NO }),
-      col, col ? "🎅 " + hat[col] + " · " + one(col === "red" ? 16 : 192) : no, { xmas: c.xmas });
-  }
-  // looks: only tiny / giant are always shown; any other look only gets a row on a critter that has it
-  const lk = looksOf(c), size = lk.find(m => m === "tiny" || m === "giant") || 0, names = { tiny: L("tiny", "winzig"), giant: L("giant", "riesig"), retro: "Retro", holo: "Holo", ghost: L("Ghost", "Geist"), glitch: "Glitched" }, mods = size ? [size] : [];
-  if (size || c.time >= LOOKS_START) add("🔍 " + L("Tiny or giant?", "Winzig oder riesig?"), L("1 in 64", "1 zu 64"), [{ k: "tiny", w: 1, label: names.tiny, col: "#ffd75e" }, { k: "giant", w: 1, label: names.giant, col: "#ff9d4a" }, { k: 0, w: 126, label: no, col: MK_NO }], size, size ? names[size] + "! · " + one(128) : no, { mods: mods.join(",") });
-  lk.filter(m => m !== size).forEach(m => { mods.push(m);
-    const q = m === "glitch" ? [{ k: 1, w: 1, label: "👾 ???", col: "#2fae6a" }] : [{ k: 1, w: LOOKS[m][1], label: LOOKS[m][0], col: "#ffd75e" }, { k: 0, w: 1 - LOOKS[m][1], label: no, col: MK_NO }];
-    add(LOOKS[m][0] + " " + L("Special look?", "Besonderer Look?"), L("very, very rare", "sehr, sehr selten"), q, 1, names[m] + "! · " + (m === "glitch" ? t("oneIn", "???") : one(1 / LOOKS[m][1])), { mods: mods.join(",") }); });
-  return rolls;
-}
-function madeBlock(c) {
-  const h = META.habitats[c.habitat], g = c.group || [c], pos = (parseFx(c.fx).pos || (g.indexOf(c) + 1) + "/" + g.length).split("/");
-  return `<div class="made-box"><h4>🥚 ${L("How it was made", "So ist er entstanden")} <small>${L("the rolls of this find in slow motion", "die Würfe dieses Funds in Zeitlupe")}</small></h4>
-    <div class="mk"><div class="mk-stage"><div class="mk-box"><div class="mk-egg">🥚</div></div><div class="mk-nm">${h ? h.icon + " " + esc(nm(h)) : esc(c.habitat)}</div>
-      <div class="mk-od">${pos[1] > 1 ? L(`critter ${pos[0]} of ${pos[1]} in this explore`, `Critter ${pos[0]} von ${pos[1]} dieser Erkundung`) : ""}</div><button class="mk-go">⏭ ${L("Skip", "Überspringen")}</button></div>
-      <div class="made-rolls"></div></div>
-    <p class="hint">${L("The results are real, the exact dice numbers aren't saved. Shown are the normal chances; skills and buddies can shift them a little.", "Die Ergebnisse sind echt, die genauen Würfelzahlen werden nicht gespeichert. Gezeigt sind die normalen Chancen; Skills und Buddys können sie etwas verschieben.")}</p></div>`;
-}
-async function madePlay(box, c) {
-  const me = box.run = (box.run || 0) + 1, live = () => box.run === me && box.isConnected, $b = q => box.querySelector(q), stage = $b(".mk-stage"), go = $b(".mk-go"), rolls = madeRolls(c);
-  let quick = matchMedia("(prefers-reduced-motion: reduce)").matches, skip; const skipped = new Promise(done => skip = done), wait = ms => quick ? Promise.resolve() : Promise.race([skipped, new Promise(done => setTimeout(done, ms))]);
-  const now = { species: "", element: "", shiny: false, xmas: false, mods: "" };
-  const draw = un => { $b(".mk-box").innerHTML = `<div class="mk-pop">${sprite(now.species, un ? "normal" : variantOf(now), { scale: 5, shiny: now.shiny && !un, unknown: un, xmas: now.xmas, mod: now.mods })}</div>`; $b(".mk-nm").textContent = un ? "???" : critterName(now); };
-  if (!box.first) box.first = [$b(".mk-nm").textContent, $b(".mk-od").textContent];
-  [$b(".mk-nm").textContent, $b(".mk-od").textContent] = box.first;
-  $b(".mk-box").innerHTML = `<div class="mk-egg">🥚</div>`; stage.classList.add("mk-roll");
-  $b(".made-rolls").innerHTML = rolls.map(r => `<div class="mk-st"><div class="mk-hd"><b>${r.hd}</b><small>${esc(r.sub)}</small><span class="mk-res"></span></div><div class="mk-bw"><div class="mk-bar"></div><i class="mk-mark"></i></div></div>`).join("");
-  go.textContent = "⏭ " + L("Skip", "Überspringen"); go.onclick = () => { quick = true; skip(); };
-  const rows = [...box.querySelectorAll(".mk-st")];
-  for (let i = 0; i < rolls.length; i++) {
-    const r = rolls[i], el = rows[i], bar = el.querySelector(".mk-bar"), tot = r.parts.reduce((a, p) => a + p.w, 0), hit = r.parts.findIndex(p => p.k === r.k), part = r.parts[hit];
-    el.classList.add("now");
-    bar.innerHTML = r.parts.map(p => `<span style="flex:${p.w / tot} 1 0;background:${p.col}" title="${esc(p.label)}">${p.w / tot > .055 ? esc(p.label) : ""}</span>`).join("");
-    if (r.parts.length > 1) await mkSpin(bar, el.querySelector(".mk-mark"), bar.children[hit], .15 + Math.random() * .7, live, () => quick);
-    if (!live()) return;
-    el.classList.remove("now"); el.classList.add("done"); if (part.k && (part.w / tot < .02 || part.label.startsWith("👾"))) el.classList.add("win");
-    el.querySelector(".mk-res").textContent = r.text;
-    const first = !now.species && r.set.species; Object.assign(now, r.set);
-    if (first) { stage.classList.remove("mk-roll"); if (!quick) { draw(true); await wait(900); if (!live()) return; } }
-    if (now.species && (first || part.k)) draw();
-    await wait(part.k ? 800 : 320); if (!live()) return;
-  }
-  const { odds } = critterOdds(c), tr = traitsOf(c);
-  $b(".mk-nm").textContent = critterName(c);
-  $b(".mk-od").innerHTML = (tr ? tr + "<br>" : "") + L("exactly this kind", "genau diese Sorte") + ": " + (isFinite(odds) ? "≈ " + t("oneIn", oneIn(odds)) : "👾 " + t("oneIn", "???"));
-  go.textContent = "🔁 " + L("Watch again", "Nochmal ansehen"); go.onclick = () => madePlay(box, c);
-}
-// starts by itself as soon as it can be seen
-function madeWatch(box, c) {
-  box.querySelector(".mk-go").onclick = () => madePlay(box, c);
-  const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); if (!box.run) madePlay(box, c); } }, { threshold: .6 });
-  io.observe(box.querySelector(".mk-stage"));
-}
 function openCard(it, c, p) {
   const again = CARD && CARD.it === it;
   closeCard();
@@ -2601,14 +2514,12 @@ function openCard(it, c, p) {
       <dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("")}</dl>
       <h4>✨ ${L("Effects on this find", "Effekte bei diesem Fund")}</h4>
       ${eff.length ? `<ul class="fx">${eff.join("")}</ul>` : `<p class="hint">${recorded ? L("nothing special: a plain explore", "nichts Besonderes: eine normale Erkundung") : L("no effects known (OG find)", "keine Effekte bekannt (OG-Fund)")}</p>`}
-      ${recorded ? "" : `<p class="hint og-note"><span class="og">OG</span> ${esc(L("Found before effects were tracked. Lines marked ≈ are worked out from the find times; a shop explore, charm, lure, bait, paint, buddy or Stardust can't be seen from those.", "Gefunden, bevor Effekte gespeichert wurden. Zeilen mit ≈ sind aus den Fundzeiten erschlossen; Shop-Erkundung, Glücksbringer, Köder, Lockfutter, Farbe, Buddy oder Sternenstaub sieht man daran nicht."))}</p>`}</div>
-    ${madeBlock(c)}`;
+      ${recorded ? "" : `<p class="hint og-note"><span class="og">OG</span> ${esc(L("Found before effects were tracked. Lines marked ≈ are worked out from the find times; a shop explore, charm, lure, bait, paint, buddy or Stardust can't be seen from those.", "Gefunden, bevor Effekte gespeichert wurden. Zeilen mit ≈ sind aus den Fundzeiten erschlossen; Shop-Erkundung, Glücksbringer, Köder, Lockfutter, Farbe, Buddy oder Sternenstaub sieht man daran nicht."))}</p>`}</div>`;
   CARD = { el, it };
   it.classList.add("open");
   const items = [...it.parentElement.children].filter(x => x.classList.contains("item"));
   (items.filter(x => x.offsetTop === it.offsetTop).pop() || it).after(el);
   el.onclick = e => e.stopPropagation();
-  madeWatch(el.querySelector(".made-box"), c);
   el.querySelector(".pop-x").onclick = closeCard;
   el.querySelector(".pop-zoom").onclick = () => zoom(c.species, c, critterName(c).replace(nm(sp.name), "").trim());
   el.querySelector(".pop-card").onclick = () => showCard(c);
