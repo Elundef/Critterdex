@@ -204,9 +204,11 @@ const crew = [];
 // a free place that isn't next to someone else (or where someone is heading)
 const spot = me => { let best = null, bd = -1; for (let i = 0; i < 40; i++) { const x = rnd(40, 440), y = rnd(160, 256); if (!free(x, y)) continue;
   const d = Math.min(999, Math.hypot(x - FIRE.x - 40, (y - FIRE.y - 8) * 1.6), ...crew.filter(o => o !== me).flatMap(o => [Math.hypot(x - o.x, (y - o.y) * 1.6), Math.hypot(x - o.tx, (y - o.ty) * 1.6)])); if (d > 66) return [x, y]; if (d > bd) { bd = d; best = [x, y]; } } return best; };
-function join(user, sp, el, mods, tag, toy, steps) {
+const HATS = ["red", "blue", "pink", "cyan"], hatImgs = {};      // 🎅 Christmas hats: one picture per critter, 4 colour rows, 12 px of room above
+function join(user, sp, el, mods, tag, toy, steps, hat) {
+  if (hat && !hatImgs[sp]) { hatImgs[sp] = new Image(); hatImgs[sp].src = `sprites/hats/${encodeURIComponent(sp)}.png`; }
   if (!imgs[sp]) { imgs[sp] = new Image(); imgs[sp].src = `sprites/${encodeURIComponent(sp)}.png?r=${ROWS.length}`; }
-  const look = { sp, tag: tag || "", toy: toy || "", steps: steps || "", v: el || "normal", mods: mods || "", sc: /tiny/.test(mods) ? .6 : /giant/.test(mods) ? 1.4 : 1 }, old = crew.find(c => c.user === user);
+  const look = { sp, hat: hat || "", tag: tag || "", toy: toy || "", steps: steps || "", v: el || "normal", mods: mods || "", sc: /tiny/.test(mods) ? .6 : /giant/.test(mods) ? 1.4 : 1 }, old = crew.find(c => c.user === user);
   if (old) { old.seen = Date.now(); if (old.sp !== sp) { old.lazy = false; old.st = "idle"; old.t = 1; } Object.assign(old, look); return old; }
   if (crew.length >= MAX) { const w = crew.findIndex(isWild); if (w < 0 || user.startsWith("~")) return; crew.splice(w, 1); }
   const lazy = sp === "salamander" && !crew.some(c => c.lazy); let [x, y] = spot(); if (lazy) [x, y] = [FIRE.x + 40, FIRE.y + 8];      // the first salamander gets the place by the fire
@@ -291,7 +293,10 @@ function drawCritter(c, now) {
   const hop = c.st === "play" ? Math.abs(Math.sin(now / 190 + c.ph)) * 9 : 0, w = 32 * k * 1.1, cut = CUT[c.sp] || 0, h = fh / fw * w * (1 - cut), sq = c.st === "sleep" ? .86 + Math.sin(now / 900 + c.ph) * .03 : 1;
   const cx = c.x * S, by = c.y * S; X.fillStyle = "rgba(0,0,0,.25)"; X.beginPath(); X.ellipse(cx, by - 3, w * .34 * (1 - hop / 40), 8, 0, 0, 7); X.fill();
   X.save(); X.translate(cx, by - hop * S); X.scale(c.dir * (LEFT.has(c.sp) ? -1 : 1), sq); const g = GLOW[c.v]; if (g) { X.shadowColor = g; X.shadowBlur = 20; }
-  X.drawImage(im, f * fw + crop * fw + .01, ROWS.indexOf(c.v) * fh + .01, fw * vis - .02, fh * (1 - cut) - .02, -w * vis / 2, -h, w * vis, h); X.restore();
+  X.drawImage(im, f * fw + crop * fw + .01, ROWS.indexOf(c.v) * fh + .01, fw * vis - .02, fh * (1 - cut) - .02, -w * vis / 2, -h, w * vis, h);
+  const hi = c.hat && hatImgs[c.sp]; if (hi && hi.width) { const hw = hi.width / 8, u = hw / 32, hh = 44 - 32 * cut;      // same frame, so the hat bobs along
+    X.drawImage(hi, (f + crop) * hw + .01, Math.max(0, HATS.indexOf(c.hat)) * 44 * u + .01, hw * vis - .02, hh * u - .02, -w * vis / 2, -h - w * 12 / 32, w * vis, w * hh / 32); }
+  X.restore();
   if (NAMES && !isWild(c)) { X.font = "700 19px 'Segoe UI',sans-serif"; X.textAlign = "center"; const ty = by - h * sq - hop * S - 12, tw = X.measureText(c.user).width + 18; X.fillStyle = "rgba(30,24,52,.72)"; X.beginPath(); X.roundRect(cx - tw / 2, ty - 18, tw, 25, 9); X.fill(); X.fillStyle = tagFill(c.tag, cx - tw / 2, tw, now); X.fillText(c.user, cx, ty); }
   if (c.st === "sleep") for (let i = 0; i < 3; i++) { const p = (now / 2600 + i / 3 + c.ph) % 1; X.globalAlpha = Math.sin(p * 3.14); X.fillStyle = "#fff"; X.font = `800 ${16 + p * 16}px 'Segoe UI'`; X.fillText("z", cx + c.dir * w * .3 + p * 26, by - h * .75 - p * 46); X.globalAlpha = 1; } }
 function light(x, y, r, col, a) { const g = X.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col); g.addColorStop(1, "rgba(0,0,0,0)"); X.globalAlpha = a; X.globalCompositeOperation = "lighter"; X.fillStyle = g; X.fillRect(x - r, y - r, r * 2, r * 2); X.globalAlpha = 1; X.globalCompositeOperation = "source-over"; }
@@ -430,7 +435,7 @@ if (DEMO) {
 } else {
   let wxUntil = 0;
   const setWx = w => { const k = w ? w.kind : ""; wxUntil = w ? Date.now() + w.secs * 1000 : 0; if (k !== wx) { wx = k; build(); } };
-  const who = d => d && d.user && d.species && join(d.user, d.species, (d.element ? (d.shiny ? "shiny_" : "") + d.element : d.shiny ? "shiny" : ""), d.mods, d.tag, d.toy, d.steps);
+  const who = d => d && d.user && d.species && join(d.user, d.species, (d.element ? (d.shiny ? "shiny_" : "") + d.element : d.shiny ? "shiny" : ""), d.mods, d.tag, d.toy, d.steps, d.hat);
   const handle = d => {
     if (d.habitat !== undefined && (d.critters === "parade" || d.critters === "here" || d.critters === "habitat") && d.habitat !== habitat) { habitat = d.habitat; if (placeKey === "auto") build(); }
     if (d.critters === "parade" || d.critters === "here") { (d.list || []).forEach(who); setWx(d.weather); }

@@ -35,6 +35,10 @@
   .crop.flip { transform: scaleX(-1); }
   .crop .spr { margin-left: calc(-32px * var(--s) * var(--crop, 0)); }
   @keyframes walk { from { background-position-x: 0; } to { background-position-x: calc(-256px * var(--s)); } }
+  /* 🎅 Christmas hat: 4 colour rows, 12 px of room above the sprite (same pictures as the website) */
+  .spr { position: relative; }
+  .spr .hat { position: absolute; left: 0; bottom: 0; width: calc(32px * var(--s)); height: calc(44px * var(--s)); background-repeat: no-repeat;
+    background-size: calc(256px * var(--s)) calc(176px * var(--s)); background-position-y: calc(-44px * var(--s) * var(--hr)); animation: walk 1.76s steps(8) infinite; }
   .glow { filter: drop-shadow(0 0 3px var(--g)) drop-shadow(0 0 9px var(--g)); }
   .spark { position: absolute; width: 6px; height: 6px; background: #fff6c8; border-radius: 50%;
     box-shadow: 0 0 6px #ffe27a; animation: tw 1.6s ease-in-out infinite; }
@@ -59,11 +63,12 @@ ground.style.bottom = (parseInt(Q.get("y")) || 0) + "px";
 const CROP = { gremlin: 0.375 }, CROP_RIGHT = { gremlin: 2 / 64 }, CROP_BOTTOM = { gremlin: 3 / 64 };       // ... and without the ground line below it
 // these are drawn looking left, so they are turned around when walking right
 const LEFT = new Set(["gremlin", "guinea_pig", "armadillo", "duck", "ladybug", "snail", "caterpillar", "seahorse", "heron", "sea_serpent", "star_whale"]);
+const HATS = ["red", "blue", "pink", "cyan"];
 const walkers = new Map();     // user name (lower case) -> walker
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 function look(w, d) {
-  const key = [d.species, d.element, d.shiny, d.nick, d.crown, d.user, d.mods].join("|");
+  const key = [d.species, d.element, d.shiny, d.nick, d.crown, d.user, d.mods, d.hat].join("|");
   if (w.key === key) return;
   w.key = key; w.left = LEFT.has(d.species);
   const v = d.element ? (d.shiny ? "shiny_" : "") + d.element : d.shiny ? "shiny" : "normal";
@@ -76,14 +81,14 @@ function look(w, d) {
     sparks += `<i class="spark" style="left:${10 + i * 22}%;top:${(i * 37) % 70}%;animation-delay:${i * .4}s"></i>`;
   w.el.innerHTML = (NAMES ? `<div class="tag${leg ? " leg" : d.shiny ? " shiny" : ""}">${name}</div>` : "") +
     `<div class="body"><div class="shadow"></div><div class="crop" style="${cropStyle(d.species, s)}"><div class="spr${g ? " glow" : ""}" style="--s:${s};--crop:${CROP[d.species] || 0};--row:${Math.max(0, ROWS.indexOf(v))};` +
-    `${g ? `--g:${g};` : ""}background-image:url('sprites/${encodeURIComponent(d.species)}.png?r=${ROWS.length}')"></div></div>${sparks}</div>`;
+    `${g ? `--g:${g};` : ""}background-image:url('sprites/${encodeURIComponent(d.species)}.png?r=${ROWS.length}')">${d.hat ? `<i class="hat" style="--hr:${Math.max(0, HATS.indexOf(d.hat))};background-image:url('sprites/hats/${encodeURIComponent(d.species)}.png')"></i>` : ""}</div></div>${sparks}</div>`;
   w.spr = w.el.querySelector(".crop");          // turned around as a whole, so a cropped sprite stays cropped
   w.body = w.el.querySelector(".body");
   w.width = 32 * s * (1 - (CROP[d.species] || 0) - (CROP_RIGHT[d.species] || 0));
 }
 function cropStyle(species, s) {
   const c = CROP[species];
-  return c ? `width:${(32 * s * (1 - c - (CROP_RIGHT[species] || 0))).toFixed(1)}px;height:${(32 * s * (1 - (CROP_BOTTOM[species] || 0))).toFixed(1)}px;overflow:hidden` : "";
+  return c ? `width:${(32 * s * (1 - c - (CROP_RIGHT[species] || 0))).toFixed(1)}px;height:${(32 * s * (1 - (CROP_BOTTOM[species] || 0))).toFixed(1)}px;clip-path:inset(-60% 0 0 0)` : "";
 }
 
 function upsert(d, hop) {
@@ -133,7 +138,7 @@ requestAnimationFrame(frame);
 function handle(d) {
   if (d.critters === "parade" && Array.isArray(d.list)) d.list.forEach(x => upsert(x, false));
   else if (d.critters === "walker") upsert(d.walker, true);
-  else if (d.critters === "buddy") upsert({ user: d.user, species: d.species, element: d.element, shiny: d.shiny, nick: d.nick, rarity: d.rarity, mods: d.mods }, true);
+  else if (d.critters === "buddy") upsert({ user: d.user, species: d.species, element: d.element, shiny: d.shiny, nick: d.nick, rarity: d.rarity, mods: d.mods, hat: d.hat }, true);
   else if (["found", "shiny", "legendary"].includes(d.critters)) {
     const w = walkers.get((d.user || "").toLowerCase());
     if (w && w.body) { w.body.classList.remove("hop"); void w.body.offsetWidth; w.body.classList.add("hop"); }
