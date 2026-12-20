@@ -541,6 +541,16 @@ button.tile.open { border-color: var(--accent); }
   background: #fff; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
   opacity: 0; animation: p-flash 2.4s linear infinite; animation-delay: calc(var(--i) * -0.48s); }
 /* 📼 retro: four Game Boy greens (SVG filter in index.html), outlines stay darkest */
+/* 🎆 New Year firework: 48 hand-drawn frames behind the critter, one sheet for all critters, rows = colours. 5.28 s = three walk loops */
+.mw .fw { position: absolute; left: calc(-12px * var(--s)); bottom: calc(-2px * var(--s)); width: calc(56px * var(--s)); height: calc(58px * var(--s));
+  pointer-events: none; image-rendering: pixelated; background: url('sprites/firework.png') 0 calc(-58px * var(--s) * var(--fr)) / calc(2688px * var(--s)) calc(232px * var(--s)) no-repeat;
+  animation: fw 5.28s steps(48) infinite; }
+@keyframes fw { from { background-position-x: 0; } to { background-position-x: calc(-2688px * var(--s)); } }
+.mw.mod-fw.lit { animation: fwlit 5.28s steps(1) infinite; }
+@keyframes fwlit { 0.000% { filter: none; } 10.417% { filter: brightness(1.24); } 12.500% { filter: brightness(1.16); } 14.583% { filter: brightness(1.08); } 16.667% { filter: none; } 18.750% { filter: brightness(1.12); } 20.833% { filter: brightness(1.08); } 22.917% { filter: brightness(1.04); } 25.000% { filter: none; } 29.167% { filter: brightness(1.12); } 31.250% { filter: brightness(1.08); } 33.333% { filter: brightness(1.04); } 35.417% { filter: none; } 41.667% { filter: brightness(1.24); } 43.750% { filter: brightness(1.16); } 45.833% { filter: brightness(1.08); } 47.917% { filter: none; } 60.417% { filter: brightness(1.24); } 62.500% { filter: brightness(1.16); } 64.583% { filter: brightness(1.08); } 66.667% { filter: none; } 70.833% { filter: brightness(1.12); } 72.917% { filter: brightness(1.08); } 75.000% { filter: brightness(1.04); } 77.083% { filter: none; } 79.167% { filter: brightness(1.12); } 81.250% { filter: brightness(1.08); } 83.333% { filter: brightness(1.04); } 85.417% { filter: none; } 89.583% { filter: brightness(1.24); } 91.667% { filter: brightness(1.16); } 93.750% { filter: brightness(1.08); } 95.833% { filter: none; } }
+/* in lists it bursts lower, next to the head, so it stays out of the text above */
+.mw .fw.low { bottom: calc(-14px * var(--s)); clip-path: inset(0 0 calc(12px * var(--s)) 0); }
+@media (prefers-reduced-motion: reduce) { .mw .fw { animation: none; background-position-x: calc(-448px * var(--s)); } .mw.mod-fw.lit { animation: none; } }
 .mw.mod-retro { filter: url(#gb); }
 /* 👻 ghost: see-through, bluish, gently floating */
 .mw.mod-ghost { opacity: .55; filter: saturate(.4) brightness(1.25) drop-shadow(0 0 calc(2px * var(--s)) rgba(190, 220, 255, .8));

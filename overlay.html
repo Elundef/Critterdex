@@ -64,7 +64,7 @@
   @keyframes drop { from { transform: translateY(-80px) scale(1.6); opacity: 0; } }
   .sub { position: relative; font-size: 40px; font-weight: 900; margin-top: 4px; animation: fade .5s .8s both; }
   .note { position: relative; font-size: 28px; font-weight: 700; opacity: .9; margin-top: 4px; animation: fade .5s 1.1s both; }
-  .shake { animation: shake .5s .15s both; }
+  .shake { animation: shake .5s .15s both, sout .6s ease-in var(--out) both; }
   @keyframes shake { 20%, 60% { transform: translate(-10px, 4px); } 40%, 80% { transform: translate(10px, -4px); } }
 
   /* ---------- Christmas hat + special looks (same as the website) ---------- */
@@ -136,6 +136,13 @@
     background: #fff; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
     opacity: 0; animation: p-flash 2.4s linear infinite; animation-delay: calc(var(--i) * -0.48s); }
   /* 📼 retro: four Game Boy greens (SVG filter in index.html), outlines stay darkest */
+/* 🎆 New Year firework: 48 hand-drawn frames behind the critter, one sheet for all critters, rows = colours. 5.28 s = three walk loops */
+.mw .fw { position: absolute; left: calc(-12px * var(--s)); bottom: calc(-2px * var(--s)); width: calc(56px * var(--s)); height: calc(58px * var(--s));
+  pointer-events: none; image-rendering: pixelated; background: url('sprites/firework.png') 0 calc(-58px * var(--s) * var(--fr)) / calc(2688px * var(--s)) calc(232px * var(--s)) no-repeat;
+  animation: fw 5.28s steps(48) infinite; }
+@keyframes fw { from { background-position-x: 0; } to { background-position-x: calc(-2688px * var(--s)); } }
+.mw.mod-fw.lit { animation: fwlit 5.28s steps(1) infinite; }
+@keyframes fwlit { 0.000% { filter: none; } 10.417% { filter: brightness(1.24); } 12.500% { filter: brightness(1.16); } 14.583% { filter: brightness(1.08); } 16.667% { filter: none; } 18.750% { filter: brightness(1.12); } 20.833% { filter: brightness(1.08); } 22.917% { filter: brightness(1.04); } 25.000% { filter: none; } 29.167% { filter: brightness(1.12); } 31.250% { filter: brightness(1.08); } 33.333% { filter: brightness(1.04); } 35.417% { filter: none; } 41.667% { filter: brightness(1.24); } 43.750% { filter: brightness(1.16); } 45.833% { filter: brightness(1.08); } 47.917% { filter: none; } 60.417% { filter: brightness(1.24); } 62.500% { filter: brightness(1.16); } 64.583% { filter: brightness(1.08); } 66.667% { filter: none; } 70.833% { filter: brightness(1.12); } 72.917% { filter: brightness(1.08); } 75.000% { filter: brightness(1.04); } 77.083% { filter: none; } 79.167% { filter: brightness(1.12); } 81.250% { filter: brightness(1.08); } 83.333% { filter: brightness(1.04); } 85.417% { filter: none; } 89.583% { filter: brightness(1.24); } 91.667% { filter: brightness(1.16); } 93.750% { filter: brightness(1.08); } 95.833% { filter: none; } }
   .mw.mod-retro { filter: url(#gb); }
   /* 👻 ghost: see-through, bluish, gently floating */
   .mw.mod-ghost { opacity: .55; filter: saturate(.4) brightness(1.25) drop-shadow(0 0 calc(2px * var(--s)) rgba(190, 220, 255, .8));
@@ -290,6 +297,8 @@
   @keyframes mnum { from { transform: scale(1.5); } }
   .mega.open .mname { visibility: visible; animation: drop .6s cubic-bezier(.2, 1.5, .4, 1) .5s both; }
   .mega.open .mnote { color: #ffe7a0; animation: fade .7s 1.2s both; }
+  .bigodds { position: relative; font-size: 64px; font-weight: 900; margin-top: 12px; color: #ffe7a0; font-variant-numeric: tabular-nums; animation: drop .6s cubic-bezier(.2, 1.5, .4, 1) 1.3s both; }
+  .bigflash { position: absolute; inset: -20px; background: #fff; opacity: 0; pointer-events: none; animation: mwhite .9s ease-out both; }
 </style>
 </head>
 <body>
@@ -309,6 +318,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;",
 
 const HATS = ["red", "blue", "pink", "cyan"];
 const LOOK = { tiny: "🔍", giant: "🐘", retro: "📼", holo: "🌈", ghost: "👻", glitch: "👾" };
+const FIREWORKS = ["gold", "pink", "blue", "green"];                        // 🎆 New Year, rows of sprites/firework.png
 const modsOf = e => String(e.mods || "").split(",").filter(m => LOOK[m]);
 function sprite(e, scale) {
   const v = e.element ? (e.shiny ? "shiny_" : "") + e.element : e.shiny ? "shiny" : "normal";
@@ -326,7 +336,11 @@ function sprite(e, scale) {
   }
   let out = `<div class="spr${g ? " glow" : ""}${mods.includes("glitch") ? " glitch flick" : ""}" style="--s:${scale};--row:${Math.max(0, ROWS.indexOf(v))};${g ? `--g:${g};` : ""}` +
          `background-image:url('${url}')">${inner}</div>`;
-  for (const m of ["retro", "ghost", "tiny", "giant"]) if (mods.includes(m)) out = `<div class="mw mod-${m}" style="--s:${scale}">${out}</div>`;
+  const wrap = m => { if (mods.includes(m)) out = `<div class="mw mod-${m}" style="--s:${scale}">${out}</div>`; };
+  wrap("retro"); wrap("ghost");
+  const fw = FIREWORKS.findIndex(k => String(e.mods || "").includes("fw" + k));
+  if (fw >= 0) out = `<div class="mw mod-fw lit" style="--s:${scale}"><i class="fw" style="--fr:${fw}"></i>${out}</div>`;
+  wrap("tiny"); wrap("giant");
   return out;
 }
 function glitchScene(e, el, lang) {
@@ -347,9 +361,12 @@ function glitchScene(e, el, lang) {
 }
 // 💎 a find rarer than 1 in 150,000 (the bot sends its odds then): silhouette, the odds count up, reveal
 const MEGA = { start: 1.3, count: 5.4, reveal: 7.2, ms: 15500 };
+// Critters with a show of their own (ghost, holo, retro, shiny, legendary) only get the countdown here; then their own show plays, with the odds in it.
+const ownShow = e => e.shiny || e.rarity === "legendary" || modsOf(e).some(m => ["holo", "retro", "ghost"].includes(m));
 function megaScene(e, el, lang) {
+  const own = ownShow(e);
   const de = lang === "de", loc = de ? "de-DE" : "en-US", W = 480, H = 270, CX = 240, CY = 114, g = GLOW[(e.shiny ? "shiny_" : "") + e.element] || GLOW[e.element] || "#ffd166";
-  el.className = "mega"; el.style.cssText = `--out:${MEGA.ms / 1000 - .7}s;--g:${g}`;
+  el.className = "mega"; el.style.cssText = `--out:${own ? 99 : MEGA.ms / 1000 - .7}s;--g:${g}`;
   el.innerHTML = `<div class="night"></div><canvas width="${W}" height="${H}"></canvas>
     <div class="col"><div class="who out">${esc(e.user)} ${de ? "hat etwas gefunden…" : "found something…"}</div>
       <div class="mhero"><div class="msil">${sprite(e, 8)}</div></div>
@@ -381,7 +398,7 @@ function megaScene(e, el, lang) {
       const j = q > 0 && q < 1 ? k * 5 : 0; sil.style.transform = `translate(${rnd(-j, j).toFixed(1)}px,${rnd(-j, j).toFixed(1)}px) scale(${(.86 + .14 * k).toFixed(3)})`;
       const val = Math.exp(Math.log(e.odds) * k); let m = mile; while (m < steps.length && val >= steps[m][0]) m++;
       if (m !== mile) { mile = m; note.textContent = steps[m - 1][1]; note.classList.remove("bump"); void note.offsetWidth; note.classList.add("bump"); }
-      if (s >= MEGA.reveal) {
+      if (s >= MEGA.reveal && !own) {
         open = true; num.style.transform = sil.style.transform = ""; name.style.display = ""; note.classList.remove("bump"); el.classList.add("open");
         $(".who").textContent = de ? `${e.user} hat gefunden` : `${e.user} found`;
         note.textContent = e.record ? (de ? "🏆 der seltenste Critter, den je jemand gefunden hat!" : "🏆 the rarest critter anyone has ever found!") : (de ? "einer der seltensten Critter überhaupt!" : "one of the rarest critters ever found!");
@@ -394,6 +411,7 @@ function megaScene(e, el, lang) {
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
+  if (own) { queue.unshift({ ...e, odds: 0, big: e.odds }); return MEGA.reveal * 1000; }
   return MEGA.ms;
 }
 function sparkles(n, colors) {
@@ -544,14 +562,18 @@ function next() {
     el.innerHTML = `${sprite(e, e.rarity === "legendary" ? 3 : 3)}
       <div><div class="who out">${esc(t(lang, "found", e.user))}</div><div class="what out">${esc(e.name)}</div>${mods.includes("tiny") ? `<div class="tag out">🔍 ${lang === "de" ? "WINZIG!" : "TINY!"}</div>` : mods.includes("giant") ? `<div class="tag out">🐘 ${lang === "de" ? "RIESIG!" : "GIANT!"}</div>` : ""}</div>`;
   }
+  if (e.big) {                                          // second half of a big moment: flash, and the odds under the name
+    ms += 3000; el.style.setProperty("--out", (ms - 600) / 1000 + "s");
+    el.insertAdjacentHTML("beforeend", `<div class="bigodds out">💎 ${lang === "de" ? "1 zu" : "1 in"} ${e.big.toLocaleString(lang === "de" ? "de-DE" : "en-US")}</div>${e.record ? `<div class="note out">${lang === "de" ? "🏆 der seltenste Critter, den je jemand gefunden hat!" : "🏆 the rarest critter anyone has ever found!"}</div>` : ""}<div class="bigflash"></div>`);
+  }
   document.body.appendChild(el);
   const look = ["holo", "ghost", "retro"].find(x => mods.includes(x));
   const find = ["found", "shiny", "legendary"].includes(e.critters);
   sfx(find && mods.includes("glitch") ? "glitch"
-    : find && e.odds ? "mega"
+    : find && e.odds ? (ownShow(e) ? "megaintro" : "mega")
     : find && look ? look
     : e.critters === "legendary" || e.critters === "shiny" ? e.critters
-    : e.critters === "found" ? ( (mods.includes("giant") ? "giant" : mods.includes("tiny") ? "tiny" : e.xmas ? "xmas" : "found"))
+    : e.critters === "found" ? ( (mods.includes("giant") ? "giant" : mods.includes("tiny") ? "tiny" : String(e.mods || "").includes("fw") ? "firework" : e.xmas ? "xmas" : "found"))
     : e.critters, e.species);
   setTimeout(() => { el.remove(); busy = false; next(); }, ms);
 }
@@ -560,7 +582,7 @@ if (Q.get("soundtest")) addEventListener("load", () => {
   const b = document.createElement("div");
   b.style.cssText = "position:fixed;left:12px;top:12px;display:flex;flex-wrap:wrap;gap:8px;max-width:600px;z-index:9;font:16px sans-serif;background:#1e1834;padding:14px;border-radius:12px";
   b.innerHTML = `<div style="width:100%;color:#fff;font-weight:700;margin-bottom:4px">🔊 Click a button to hear the sound</div>` + Object.keys(SFX).map(k => `<button data-k="${k}" style="padding:10px 16px;border-radius:8px;border:0;background:#8f7fd8;font-size:16px;color:#fff;cursor:pointer">${k}</button>`).join("");
-  const tag = d => d.odds ? "1 in 150,000+" : d.critters === "found" ? (d.mods ? d.mods.replace(",", " + ") : (d.xmas ? "xmas" : "found (silent)")) : d.critters === "legendary" && d.shiny ? "shiny legendary" : d.critters;
+  const tag = d => d.odds ? "1 in 150,000+" + (d.mods === "ghost" ? " ghost" : "") : d.critters === "found" ? (d.mods ? d.mods.replace(",", " + ") : (d.xmas ? "xmas" : "found (silent)")) : d.critters === "legendary" && d.shiny ? "shiny legendary" : d.critters;
   b.innerHTML += `<div style="width:100%;color:#fff;font-weight:700;margin:10px 0 4px">🎬 Animation + sound (one plays after the other)</div>`
     + DEMO.map((d, i) => `<button data-d="${i}" style="padding:10px 16px;border-radius:8px;border:0;background:#e3405b;color:#fff;cursor:pointer;font-size:16px">${tag(d)}</button>`).join("");
   b.onclick = e => { const k = e.target.dataset.k, d = e.target.dataset.d; if (k) play(k); if (d) { ac(); push(DEMO[+d]); } };
@@ -571,7 +593,7 @@ if (Q.get("soundtest")) addEventListener("load", () => {
 const SND = Q.get("sound") !== "0";
 const VOL = Math.min(1, Math.max(0, parseFloat(Q.get("vol") || ".35")));
 let AC = null, MASTER = null, NOISE = null, OUT = null;
-const LEVEL = { ghost: .6, xmas: .6, giant: .6 };                         // per-sound volume (1 = normal, .6 ≈ -4 dB)
+const LEVEL = { ghost: .6, xmas: .6, firework: .7, giant: .6 };                         // per-sound volume (1 = normal, .6 ≈ -4 dB)
 function play(k) {                                             // plays one sound at its own level
   const a = ac(), g = a.createGain(); g.gain.value = LEVEL[k] || 1; g.connect(MASTER);
   OUT = g; try { SFX[k](); } finally { OUT = null; }
@@ -626,6 +648,9 @@ const echo = (fn, times = 2, gap = .14) => { fn(0, 1); for (let i = 1; i <= time
 const SFX = {
   found: () => { tone("pulse25", NOTE(88), 0, .07, .13); tone("pulse25", NOTE(95), .07, .16, .13); },                 // pickup "bi-ding!"
   xmas: () => { SFX.found(); [100, 103, 100, 107].forEach((n, i) => tone("triangle", NOTE(n), .22 + i * .08, .2, .09)); },
+  firework: () => { SFX.found();                                                                                      // whistle up, boom, crackling sparks
+    [[.2, 700], [.75, 900]].forEach(([t, f]) => { tone("triangle", f, t, .42, .1, f * 3); noise(t + .42, .5, .3, 900); tone("sine", 150, t + .42, .3, .3, 45);
+      for (let i = 0; i < 9; i++) noise(t + .55 + i * .06 + (i * 37 % 5) * .01, .035, .12 * (1 - i / 11), 7000); }); },
   tiny: () => { tone("pulse12", 1800, 0, .08, .12, 2800, 0, 4); tone("pulse12", 2100, .1, .08, .1, 3200, 0, 4); },
   giant: () => { tone("triangle", 160, 0, .7, .55, 35); noise(0, .4, .35, 350); tone("pulse25", NOTE(40), .02, .3, .1, NOTE(28), 0, 6); },
   shiny: () => {                                                                                                    // magical: shimmer swell, chime run, sparkle shower, warm held chord
@@ -666,11 +691,13 @@ const SFX = {
   glitch: () => { tone("square", 900, 0, .5, .12, 40);                                            // power-down, then broken static
     for (let i = 0; i < 26; i++) { const t = .4 + Math.random() * 3;
       Math.random() < .5 ? noise(t, .05 + Math.random() * .12, .22, 1500 + Math.random() * 6000) : tone("square", 80 + Math.random() * 1600, t, .04 + Math.random() * .08, .1); } },
-  mega: () => {                                                                                                    // 15 s show: ticking counter that climbs, a held breath, then the big bright reveal (written for Critters)
+  megaintro: () => SFX.mega(true),                    // only the countdown; the critter's own sound follows
+  mega: intro => {                                                                                                    // 15 s show: ticking counter that climbs, a held breath, then the big bright reveal (written for Critters)
     const A = MEGA.start, C = MEGA.count, Z = MEGA.reveal;
     [45, 52].forEach(n => tone("triangle", NOTE(n), .2, 1.4, .09, 0, 3)); tone("sine", 55, A, C, .2, 150); noise(A + C - 2.2, 2.2, .05, 5000);
     const scale = [57, 60, 62, 64, 67, 69, 72, 74, 76, 79, 81, 84, 86, 88, 91, 93, 96];
     for (let i = 0, t = A; t < A + C - .06; i++) { const q = (t - A) / C; bell(NOTE(scale[Math.min(16, q * 17 | 0)] + (i % 2 ? 12 : 0)), t, .22, .05 + q * .06); t += .26 - .2 * q; }
+    if (intro === true) return;
     tone("triangle", 130, Z, 1.2, .5, 38); noise(Z, .9, .22, 1400); noise(Z, 1.6, .06, 9000);                        // boom
     [48, 55, 64, 71, 74, 79].forEach(n => { tone("triangle", NOTE(n), Z, 3.4, .06, 0, 4.5); tone("sine", NOTE(n) * 1.004, Z, 3.4, .04); });
     [72, 76, 79, 83, 86, 91, 95, 98, 103].forEach((n, i) => bell(NOTE(n), Z + .05 + i * .06, 1.3, .09));
@@ -707,7 +734,7 @@ function jingle(sp) {
 function sfx(k, sp = "") {
   if (k === "found" && !Q.get("foundsound")) return;   // the most common event: silent unless ?foundsound=1
   if (!SND || !SFX[k]) return;
-  if (k === "mega") { try { play(k); } catch (err) { } return; }    // timed to the show, so always from here
+  if (k === "mega" || k === "megaintro" || k === "firework") { try { play(k); } catch (err) { } return; }    // timed to the show, so always from here
   if (k === "legendary" && sp) { jingle(sp); return; }              // always from here, also with ?sound=celeste
   if (Q.get("sound") === "celeste" && WS && WS.readyState === 1) {
     WS.send(JSON.stringify({ request: "DoAction", id: "snd", action: { name: Q.get("action") || "Critters" }, args: { critterSound: k } }));
@@ -732,9 +759,11 @@ connect();
 
 const DEMO = [
     { critters: "found", user: "majus_nuss", species: "frog", element: "nature", shiny: false, xmas: true, hat: "cyan", mods: "giant", name: "🎅 🐘 🍃 Nature Frog", rarity: "common", odds: 6564795, record: true, lang: "en" },
+    { critters: "found", user: "knuffel_j", species: "frog", element: "ice", shiny: false, mods: "ghost", name: "👻 ❄️ Ice Frog", rarity: "common", odds: 273533, lang: "en" },
     { critters: "show", user: "majus_nuss", num: 12, stars: 2, count: 11, buddy: true, lang: "en",
       critter: { species: "cat", element: "flower", shiny: false, name: "🌸 Flower Cat", nick: "Mochi", rarity: "common", personality: 11, food: 44 } },
     { critters: "found", user: "majus_nuss", species: "cat", element: "", shiny: false, xmas: true, hat: "red", name: "🎅 Cat", lang: "en" },
+    { critters: "found", user: "m4rlonvb", species: "fox", element: "", shiny: false, mods: "fwgold", name: "🎆 Fox", lang: "en" },
     { critters: "found", user: "pixelpaws", species: "hyena", element: "", shiny: false, mods: "giant", name: "🐘 Hyena", lang: "en" },
     { critters: "found", user: "tinyfan", species: "red_panda", element: "", shiny: false, mods: "tiny", name: "🔍 Red Panda", lang: "en" },
     { critters: "found", user: "pixelpaws", species: "otter", element: "storm", shiny: false, mods: "giant,glitch", name: "🐘 👾 ⚡ Storm Otter", lang: "en" },

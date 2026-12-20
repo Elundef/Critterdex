@@ -39,6 +39,10 @@
   .spr { position: relative; }
   .spr .hat { position: absolute; left: 0; bottom: 0; width: calc(32px * var(--s)); height: calc(44px * var(--s)); background-repeat: no-repeat;
     background-size: calc(256px * var(--s)) calc(176px * var(--s)); background-position-y: calc(-44px * var(--s) * var(--hr)); animation: walk 1.76s steps(8) infinite; }
+  /* 🎆 New Year firework behind the critter: one sheet for all, rows = colours */
+  .fw { position: absolute; left: calc(50% - 28px * var(--s)); bottom: calc(-2px * var(--s)); width: calc(56px * var(--s)); height: calc(58px * var(--s)); image-rendering: pixelated;
+    background: url('sprites/firework.png') 0 calc(-58px * var(--s) * var(--fr)) / calc(2688px * var(--s)) calc(232px * var(--s)) no-repeat; animation: fw 5.28s steps(48) infinite; animation-delay: var(--fd); }
+  @keyframes fw { from { background-position-x: 0; } to { background-position-x: calc(-2688px * var(--s)); } }
   .glow { filter: drop-shadow(0 0 3px var(--g)) drop-shadow(0 0 9px var(--g)); }
   .spark { position: absolute; width: 6px; height: 6px; background: #fff6c8; border-radius: 50%;
     box-shadow: 0 0 6px #ffe27a; animation: tw 1.6s ease-in-out infinite; }
@@ -76,11 +80,12 @@ function look(w, d) {
   const mods = d.mods || "", leg = d.rarity === "legendary";
   const s = SIZE * (leg ? 1.35 : 1) * (mods.includes("tiny") ? .55 : mods.includes("giant") ? 1.45 : 1);   // 🔍 tiny / 🐘 giant look
   const name = (d.crown ? "👑 " : "") + esc(d.user) + (d.nick ? ` · “${esc(d.nick)}”` : "");
+  const fw = ["gold", "pink", "blue", "green"].findIndex(k => mods.includes("fw" + k));
   let sparks = "";
   if (d.shiny) for (let i = 0; i < 4; i++)
     sparks += `<i class="spark" style="left:${10 + i * 22}%;top:${(i * 37) % 70}%;animation-delay:${i * .4}s"></i>`;
   w.el.innerHTML = (NAMES ? `<div class="tag${leg ? " leg" : d.shiny ? " shiny" : ""}">${name}</div>` : "") +
-    `<div class="body"><div class="shadow"></div><div class="crop" style="${cropStyle(d.species, s)}"><div class="spr${g ? " glow" : ""}" style="--s:${s};--crop:${CROP[d.species] || 0};--row:${Math.max(0, ROWS.indexOf(v))};` +
+    `<div class="body">${fw >= 0 ? `<i class="fw" style="--s:${s};--fr:${fw};--fd:-${(Math.random() * 5.28).toFixed(2)}s"></i>` : ""}<div class="shadow"></div><div class="crop" style="${cropStyle(d.species, s)}"><div class="spr${g ? " glow" : ""}" style="--s:${s};--crop:${CROP[d.species] || 0};--row:${Math.max(0, ROWS.indexOf(v))};` +
     `${g ? `--g:${g};` : ""}background-image:url('sprites/${encodeURIComponent(d.species)}.png?r=${ROWS.length}')">${d.hat ? `<i class="hat" style="--hr:${Math.max(0, HATS.indexOf(d.hat))};background-image:url('sprites/hats/${encodeURIComponent(d.species)}.png')"></i>` : ""}</div></div>${sparks}</div>`;
   w.spr = w.el.querySelector(".crop");          // turned around as a whole, so a cropped sprite stays cropped
   w.body = w.el.querySelector(".body");

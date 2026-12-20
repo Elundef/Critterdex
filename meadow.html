@@ -205,7 +205,9 @@ const crew = [];
 const spot = me => { let best = null, bd = -1; for (let i = 0; i < 40; i++) { const x = rnd(40, 440), y = rnd(160, 256); if (!free(x, y)) continue;
   const d = Math.min(999, Math.hypot(x - FIRE.x - 40, (y - FIRE.y - 8) * 1.6), ...crew.filter(o => o !== me).flatMap(o => [Math.hypot(x - o.x, (y - o.y) * 1.6), Math.hypot(x - o.tx, (y - o.ty) * 1.6)])); if (d > 66) return [x, y]; if (d > bd) { bd = d; best = [x, y]; } } return best; };
 const HATS = ["red", "blue", "pink", "cyan"], hatImgs = {};      // 🎅 Christmas hats: one picture per critter, 4 colour rows, 12 px of room above
+const fwImg = new Image(), FWS = ["gold", "pink", "blue", "green"];      // 🎆 New Year fireworks: 48 frames of 56 x 58, one row per colour
 function join(user, sp, el, mods, tag, toy, steps, hat) {
+  if (/fw/.test(mods) && !fwImg.src) fwImg.src = "sprites/firework.png";
   if (hat && !hatImgs[sp]) { hatImgs[sp] = new Image(); hatImgs[sp].src = `sprites/hats/${encodeURIComponent(sp)}.png`; }
   if (!imgs[sp]) { imgs[sp] = new Image(); imgs[sp].src = `sprites/${encodeURIComponent(sp)}.png?r=${ROWS.length}`; }
   const look = { sp, hat: hat || "", tag: tag || "", toy: toy || "", steps: steps || "", v: el || "normal", mods: mods || "", sc: /tiny/.test(mods) ? .6 : /giant/.test(mods) ? 1.4 : 1 }, old = crew.find(c => c.user === user);
@@ -292,6 +294,8 @@ function drawCritter(c, now) {
   const moving = c.st === "walk" || c.lazy, f = c.st === "sleep" ? 0 : ((now / (moving ? 220 : 340) + c.ph) | 0) % 8, crop = CROP[c.sp] || 0, vis = 1 - crop - (CROP_R[c.sp] || 0);
   const hop = c.st === "play" ? Math.abs(Math.sin(now / 190 + c.ph)) * 9 : 0, w = 32 * k * 1.1, cut = CUT[c.sp] || 0, h = fh / fw * w * (1 - cut), sq = c.st === "sleep" ? .86 + Math.sin(now / 900 + c.ph) * .03 : 1;
   const cx = c.x * S, by = c.y * S; X.fillStyle = "rgba(0,0,0,.25)"; X.beginPath(); X.ellipse(cx, by - 3, w * .34 * (1 - hop / 40), 8, 0, 0, 7); X.fill();
+  const fwr = fwImg.width && c.st !== "sleep" ? FWS.findIndex(q => c.mods.includes("fw" + q)) : -1;
+  if (fwr >= 0) { const u = w / 32, fi = ((now / 110 + c.ph * 6) | 0) % 48; X.drawImage(fwImg, fi * 56, fwr * 58, 56, 58, cx - 28 * u, by - 56 * u, 56 * u, 58 * u); }
   X.save(); X.translate(cx, by - hop * S); X.scale(c.dir * (LEFT.has(c.sp) ? -1 : 1), sq); const g = GLOW[c.v]; if (g) { X.shadowColor = g; X.shadowBlur = 20; }
   X.drawImage(im, f * fw + crop * fw + .01, ROWS.indexOf(c.v) * fh + .01, fw * vis - .02, fh * (1 - cut) - .02, -w * vis / 2, -h, w * vis, h);
   const hi = c.hat && hatImgs[c.sp]; if (hi && hi.width) { const hw = hi.width / 8, u = hw / 32, hh = 44 - 32 * cut;      // same frame, so the hat bobs along
