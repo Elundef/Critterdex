@@ -446,7 +446,7 @@ const SHOP = [
   ["lure", 1500, "pick an element: half your critters get it for 3 explores", "Element wählen: die Hälfte deiner Critter bekommt es für 3 Erkundungen"],
   ["charm", 3000, "shiny chance ×1.5 for 15 minutes", "Shiny-Chance ×1,5 für 15 Minuten"],
   ["habitat", 3500, "switch the habitat for everyone", "den Lebensraum für alle wechseln"],
-  ["starfall", 15000, "open Starfall Peak: every critter, cosmic ones, the Star Whale", "den Sternenfall-Gipfel öffnen: jeder Critter, kosmische, der Sternenwal"]];
+  ["starfall", 10000, "open Starfall Peak: every critter, cosmic ones, the Star Whale", "den Sternenfall-Gipfel öffnen: jeder Critter, kosmische, der Sternenwal"]];
 let SEEN_HOWTO = false;
 try { SEEN_HOWTO = localStorage.getItem("critters.howto") === "1"; } catch { /* private mode */ }
 function markHowto() { SEEN_HOWTO = true; try { localStorage.setItem("critters.howto", "1"); } catch { /* ignore */ } }
