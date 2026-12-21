@@ -25,7 +25,7 @@ const TXT = {
         perks: "Perks", perksNote: "Your buddy (!buddy #12) gives you a perk from its element. Legendaries have an extra perk of their own, and both stack: a legendary with an element gives you two perks!",
         elPerks: "Element perks", legPerks: "Legendary perks", perkCmd: "In chat: !perks · !perks legendary · !perks yeti", perkOwners: "{0} found",
         berries: "strawberries spent", mostBerries: "Most strawberries spent", shop: "Bought in the shop",
-        items: { explore: "Explore", stardust: "Stardust", bait: "Bait", lure: "Lure", charm: "Shiny Charm", habitat: "Habitat", starfall: "Starfall" },
+        items: { explore: "Explore", stardust: "Stardust", bait: "Bait", lure: "Lure", charm: "Shiny Charm", habitat: "Habitat", starfall: "Cosmic Ocean" },
         normal: "Normal", allOf: "show all in the collection ↓", kinds: "{0} kinds", enlarge: "Enlarge", clickClose: "click anywhere to close",
         lookShown: "shown", lookPicked: "picked with !look", lookHint: "pick the version your Critterdex shows: <code>{0} {1}</code> in chat",
         duelsTab: "Duels", duelIntro: "Your buddy fights for you. Challenge someone in chat, they have 2 minutes to !accept. Best of three rounds wins.",
@@ -60,7 +60,7 @@ const TXT = {
         perks: "Boni", perksNote: "Dein Buddy (!buddy #12) gibt dir einen Bonus seines Elements. Legendäre haben zusätzlich einen eigenen Bonus, und beide zählen: ein Legendärer mit Element gibt dir zwei Boni!",
         elPerks: "Element-Boni", legPerks: "Legendäre Boni", perkCmd: "Im Chat: !perks · !perks legendär · !perks yeti", perkOwners: "{0} gefunden",
         berries: "Erdbeeren ausgegeben", mostBerries: "Meiste Erdbeeren ausgegeben", shop: "Im Shop gekauft",
-        items: { explore: "Erkunden", stardust: "Sternenstaub", bait: "Lockfutter", lure: "Köder", charm: "Glücksbringer", habitat: "Lebensraum", starfall: "Sternenfall" },
+        items: { explore: "Erkunden", stardust: "Sternenstaub", bait: "Lockfutter", lure: "Köder", charm: "Glücksbringer", habitat: "Lebensraum", starfall: "Kosmischer Ozean" },
         normal: "Normal", allOf: "alle in der Sammlung zeigen ↓", kinds: "{0} Sorten", enlarge: "Vergrößern", clickClose: "irgendwo klicken zum Schließen",
         lookShown: "gezeigt", lookPicked: "mit !aussehen gewählt", lookHint: "wähle, welche Version dein Critterdex zeigt: <code>{0} {1}</code> im Chat",
         duelsTab: "Duelle", duelIntro: "Dein Buddy kämpft für dich. Fordere jemanden im Chat heraus, er hat 2 Minuten für !accept. Wer zuerst 2 Runden gewinnt, siegt.",
@@ -446,7 +446,7 @@ const SHOP = [
   ["lure", 1500, "pick an element: half your critters get it for 3 explores", "Element wählen: die Hälfte deiner Critter bekommt es für 3 Erkundungen"],
   ["charm", 3000, "shiny chance ×1.5 for 15 minutes", "Shiny-Chance ×1,5 für 15 Minuten"],
   ["habitat", 3500, "switch the habitat for everyone", "den Lebensraum für alle wechseln"],
-  ["starfall", 10000, "open Starfall Peak: every critter, cosmic ones, the Star Whale", "den Sternenfall-Gipfel öffnen: jeder Critter, kosmische, der Sternenwal"]];
+  ["starfall", 10000, "open the Cosmic Ocean: every critter, cosmic ones, the Star Whale", "den Kosmischen Ozean öffnen: jeder Critter, kosmische, der Sternenwal"]];
 let SEEN_HOWTO = false;
 try { SEEN_HOWTO = localStorage.getItem("critters.howto") === "1"; } catch { /* private mode */ }
 function markHowto() { SEEN_HOWTO = true; try { localStorage.setItem("critters.howto", "1"); } catch { /* ignore */ } }
@@ -1052,8 +1052,8 @@ function showHabitats() {
   const order = hids.map((h, i) => [h, cards[i]]).sort((a, b) => (b[0] === now) - (a[0] === now) || (a[0] === "starfall_peak") - (b[0] === "starfall_peak"));
   $("#app").innerHTML = `
     <section class="board howto"><h3>🗺️ ${L("Habitats", "Lebensräume")}</h3><p class="hint">${L(
-      `The habitat changes every 45 minutes and decides who can turn up. For every critter found, the game first rolls for a legendary (1 in 128, on Starfall Peak 3 in 256), then picks by rarity: common 60 : uncommon 30 : rare 18, shared by everyone living there. Then the element, then shiny (1 in 256 for every critter alike). Critters nobody in the channel has found yet stay ???; greyed-out rows haven't turned up in that habitat yet.`,
-      `Der Lebensraum wechselt alle 45 Minuten und entscheidet, wer auftauchen kann. Für jeden gefundenen Critter würfelt das Spiel zuerst auf einen Legendären (1 zu 128, auf dem Sternenfall-Gipfel 3 zu 256), dann nach Seltenheit: gewöhnlich 60 : ungewöhnlich 30 : selten 18, geteilt unter allen, die dort leben. Dann das Element, dann Shiny (1 zu 256, für jeden Critter gleich). Critter, die im Kanal noch niemand gefunden hat, bleiben ???; ausgegraute Zeilen sind in diesem Lebensraum noch nicht aufgetaucht.`)}</p>
+      `The habitat changes every 45 minutes and decides who can turn up. For every critter found, the game first rolls for a legendary (1 in 128, in the Cosmic Ocean 3 in 256), then picks by rarity: common 60 : uncommon 30 : rare 18, shared by everyone living there. Then the element, then shiny (1 in 256 for every critter alike). Critters nobody in the channel has found yet stay ???; greyed-out rows haven't turned up in that habitat yet.`,
+      `Der Lebensraum wechselt alle 45 Minuten und entscheidet, wer auftauchen kann. Für jeden gefundenen Critter würfelt das Spiel zuerst auf einen Legendären (1 zu 128, im Kosmischen Ozean 3 zu 256), dann nach Seltenheit: gewöhnlich 60 : ungewöhnlich 30 : selten 18, geteilt unter allen, die dort leben. Dann das Element, dann Shiny (1 zu 256, für jeden Critter gleich). Critter, die im Kanal noch niemand gefunden hat, bleiben ???; ausgegraute Zeilen sind in diesem Lebensraum noch nicht aufgetaucht.`)}</p>
       <ul class="mods">
         <li>🪤 ${L("Bait (shop): rare critters twice as likely for a few explores", "Lockfutter (Shop): seltene Critter für ein paar Erkundungen doppelt so wahrscheinlich")}</li>
         <li>👃 ${L("Keen Nose (skill): rare critters +5% per level", "Spürnase (Skill): seltene Critter +5% pro Stufe")}</li>
@@ -2300,7 +2300,7 @@ function luckPop(p, kind) {
     hitOf = isLeg;
     lam = own.reduce((a, c) => a + probOf(c), 0);
     icon = "👑"; title = L("Legendaries", "Legendäre");
-    lines.push(L("A legendary appears 1 in 128 finds in its own habitat, 3 in 256 on Starfall Peak.", "Ein Legendärer erscheint bei 1 von 128 Funden in seinem Lebensraum, auf dem Sternenfall bei 3 von 256."));
+    lines.push(L("A legendary appears 1 in 128 finds in its own habitat, 3 in 256 in the Cosmic Ocean.", "Ein Legendärer erscheint bei 1 von 128 Funden in seinem Lebensraum, im Kosmischen Ozean bei 3 von 256."));
     const kinds = new Set(list.map(c => c.species)).size;
     lines.push(L(`${kinds} of ${ORDER.filter(s => SPECIES[s].rarity === "legendary").length} different legendaries collected.`, `${kinds} von ${ORDER.filter(s => SPECIES[s].rarity === "legendary").length} verschiedenen Legendären gesammelt.`));
   } else {
