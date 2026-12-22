@@ -289,19 +289,72 @@ function tagFill(tag, x, w, now) {
   const t = TAGS[tag]; if (!t) return "#fff"; if (typeof t === "string") return t;
   const o = now / 2600 % 1, g = X.createLinearGradient(x - w * o, 0, x - w * o + w * 2, 0); for (let k = 0; k < 2; k++) t.forEach((q, i) => g.addColorStop(Math.min(1, (k + i / (t.length - 1)) / 2), q)); return g;
 }
+// 👻 📼 🌈 👾 special looks, the same as on the website: the critter (with its hat) is painted once per frame on a small canvas and recoloured there
+const LOOKED = /ghost|retro|holo|glitch/, lookCache = new Map(), canv = (w, h, read) => { const k = document.createElement("canvas"); k.width = w; k.height = h; const x = k.getContext("2d", { willReadFrequently: !!read }); x.imageSmoothingEnabled = false; return [k, x]; };
+// two canvases for every look that changes each frame, used again and again (new ones every frame made the page slow)
+const scratch = [], pad = i => { const q = scratch[i] || (scratch[i] = canv(128, 176)), x = q[1]; x.globalCompositeOperation = "source-over"; x.globalAlpha = 1; x.clearRect(0, 0, 128, 176); return q; };
+const GB = [[8, 24, 32], [31, 63, 48], [52, 104, 86], [95, 154, 98], [136, 192, 112], [224, 248, 208]], FOIL = ["#ff5e7e", "#ffd05e", "#6eff9a", "#5ec8ff", "#c27eff"];
+function lookPic(c, im, f, crop, vis, cut) {
+  const fw = im.width / 8, fh = im.height / ROWS.length, hi = c.hat && hatImgs[c.sp], hat = hi && hi.width ? c.hat : "", retro = c.mods.includes("retro"), ghost = c.mods.includes("ghost");
+  const key = [c.sp, c.v, hat, retro, ghost, f].join("|"); if (lookCache.has(key)) return lookCache.get(key);
+  const room = Math.round(fw * 12 / 32), w = Math.round(fw * vis), h = Math.round(fh * (1 - cut)), [k0, x] = canv(w, room + h, true);
+  x.drawImage(im, f * fw + crop * fw, ROWS.indexOf(c.v) * fh, fw * vis, h, 0, room, w, h);
+  if (hat) { const hw = hi.width / 8, u = hw / 32; x.drawImage(hi, (f + crop) * hw, Math.max(0, HATS.indexOf(hat)) * 44 * u, hw * vis, (44 - 32 * cut) * u, 0, 0, w, room + h); }
+  if (retro || ghost) { const d = x.getImageData(0, 0, w, room + h), a = d.data;
+    for (let i = 0; i < a.length; i += 4) { if (!a[i + 3]) continue;
+      if (retro) { const l = Math.min(1, Math.max(0, (.3 * a[i] + .59 * a[i + 1] + .11 * a[i + 2]) / 255 * 1.35 - .08)), q = GB[Math.min(5, Math.floor(l * 6))]; a[i] = q[0]; a[i + 1] = q[1]; a[i + 2] = q[2]; }
+      if (ghost) { const g = .3 * a[i] + .59 * a[i + 1] + .11 * a[i + 2]; for (let j = 0; j < 3; j++) a[i + j] = Math.min(255, (g + (a[i + j] - g) * .4) * 1.25 + (j === 2 ? 18 : 0)); } }
+    x.putImageData(d, 0, 0); }
+  if (lookCache.size > 400) lookCache.clear();
+  const [k, y] = canv(w, room + h); y.drawImage(k0, 0, 0);      // a plain copy, which is quick to draw
+  const pic = { k, w, h: room + h }; lookCache.set(key, pic); return pic;
+}
+function drawLook(c, pic, x0, y0, w, h, px, now) {      // x0 / y0 / w / h: where the picture goes, px: one critter pixel
+  let k = pic.k; const holo = c.mods.includes("holo"), glitch = c.mods.includes("glitch"), t = now + c.ph * 700, g32 = Math.floor(t / 110) % 32;
+  if (holo) { const [m, x] = pad(0), [o, y] = pad(1), p = (t / 3500) % 1, vx = pic.w * 1.09, vy = pic.w * .51, g = x.createLinearGradient(-vx * (1 - p), -vy * (1 - p), -vx * (1 - p) + 3 * vx, -vy * (1 - p) + 3 * vy);
+    for (let r = 0; r < 3; r++) FOIL.forEach((q, i) => g.addColorStop((r + i / 5) / 3, q)); g.addColorStop(1, FOIL[0]);
+    x.fillStyle = g; x.fillRect(0, 0, pic.w, pic.h); x.globalCompositeOperation = "destination-in"; x.drawImage(k, 0, 0);
+    y.drawImage(k, 0, 0); y.globalCompositeOperation = "color"; y.globalAlpha = .85; y.drawImage(m, 0, 0); k = o; }
+  if (glitch) { if ([9, 10, 22].includes(g32)) x0 += (g32 === 22 ? -1 : 1) * px;
+    const fl = [5, 6, 17, 27].includes(g32) ? 0 : g32 === 12 || g32 === 13 ? 2 : g32 === 20 ? -1 : 1, sb = X.shadowBlur; X.shadowBlur = 0;
+    if (fl) for (const [dx, col] of [[fl, "rgba(5,217,232,.95)"], [-fl, "rgba(255,42,109,.95)"]]) { const [m, x] = pad(2); x.drawImage(k, 0, 0); x.globalCompositeOperation = "source-in"; x.fillStyle = col; x.fillRect(0, 0, pic.w, pic.h); X.drawImage(m, 0, 0, pic.w, pic.h, x0 + dx * px, y0, w, h); }
+    X.shadowBlur = sb; }
+  X.drawImage(k, 0, 0, pic.w, pic.h, x0, y0, w, h);
+  if (glitch) { X.shadowBlur = 0;
+    if ([9, 10, 22, 23].includes(g32)) { const a = Math.round(pic.h * (g32 < 20 ? .45 : .7)), b = Math.round(pic.h * .14); X.drawImage(k, 0, a, pic.w, b, x0 + (g32 < 20 ? -3 : 4) * px, y0 + a / pic.h * h, w, b / pic.h * h); }
+    ["#ff2a6d", "#05d9e8", "#ffffff", "#ff2a6d", "#05d9e8"].forEach((q, i) => { const p = (t / 1600 + i * .23) % 1; if (p > .55) return; X.fillStyle = q; X.fillRect(x0 + (i % 2 ? w * .9 + p * 9 * px : w * .1 - p * 9 * px), y0 + h * (.4 + i * .11), px * (p < .3 ? 2 : 1), px); }); }
+}
+// ✨ shiny twinkles, pixel by pixel: a star opens and closes, each on its own beat
+const TWINKLE = [["1"], [".1.", "121", ".1."], ["..1..", "..2..", "12321", "..2..", "..1.."], ["...1...", "...2...", "..131..", "1233321", "..131..", "...2...", "...1..."]].map(p => p.map(r => [...r]));
+const TWCOL = { 1: "#ffc83a", 2: "#ffe88a", 3: "#ffffff" }, HOLOTW = ["#ff9ab8", "#9affc0", "#9ad8ff"];
+function twinkle(x, y, p, px, cols) {                  // p 0..1: one blink
+  const n = [0, 1, 2, 3, 2, 1, 0][Math.floor(p * 7)], m = TWINKLE[n], o = (m.length - 1) / 2;
+  m.forEach((r, j) => r.forEach((q, i) => { if (q === ".") return; X.fillStyle = cols[q]; X.fillRect(Math.round(x + (i - o) * px), Math.round(y + (j - o) * px), px, px); }));
+}
+const twinkles = [];
+function drawTwinkles(c, cx, top, w, h, now) {
+  const shiny = c.v.startsWith("shiny"), holo = c.mods.includes("holo"); if (!shiny && !holo) return;
+  const spots = [[-.46, .16], [.44, .06], [-.36, .72], [.48, .6], [.04, -.06]], px = c.sc < 1 ? 3 : S;
+  spots.forEach(([a, b], i) => { if (!shiny && i > 2) return; const t = now / 1500 + i * .43 + c.ph, p = t % 1.7; if (p >= 1) return;
+    twinkle(cx + a * w, top + b * h, p, px, shiny ? TWCOL : { 1: HOLOTW[i % 3], 2: "#ffffff", 3: "#ffffff" }); });
+}
 function drawCritter(c, now) {
   const im = imgs[c.sp]; if (!im || !im.width) return; const fw = im.width / 8, fh = im.height / ROWS.length, k = c.sc * S, big = fw / 32;
   const moving = c.st === "walk" || c.lazy, f = c.st === "sleep" ? 0 : ((now / (moving ? 220 : 340) + c.ph) | 0) % 8, crop = CROP[c.sp] || 0, vis = 1 - crop - (CROP_R[c.sp] || 0);
   const hop = c.st === "play" ? Math.abs(Math.sin(now / 190 + c.ph)) * 9 : 0, w = 32 * k * 1.1, cut = CUT[c.sp] || 0, h = fh / fw * w * (1 - cut), sq = c.st === "sleep" ? .86 + Math.sin(now / 900 + c.ph) * .03 : 1;
   const cx = c.x * S, by = c.y * S; X.fillStyle = "rgba(0,0,0,.25)"; X.beginPath(); X.ellipse(cx, by - 3, w * .34 * (1 - hop / 40), 8, 0, 0, 7); X.fill();
+  const ghost = c.mods.includes("ghost"), fl = ghost ? (Math.sin(now / 560 + c.ph) + 1) * 2.5 * S : 0;
   const fwr = fwImg.width && c.st !== "sleep" ? FWS.findIndex(q => c.mods.includes("fw" + q)) : -1;
   if (fwr >= 0) { const u = w / 32, fi = ((now / 110 + c.ph * 6) | 0) % 48; X.drawImage(fwImg, fi * 56, fwr * 58, 56, 58, cx - 28 * u, by - 56 * u, 56 * u, 58 * u); }
-  X.save(); X.translate(cx, by - hop * S); X.scale(c.dir * (LEFT.has(c.sp) ? -1 : 1), sq); const g = GLOW[c.v]; if (g) { X.shadowColor = g; X.shadowBlur = 20; }
-  X.drawImage(im, f * fw + crop * fw + .01, ROWS.indexOf(c.v) * fh + .01, fw * vis - .02, fh * (1 - cut) - .02, -w * vis / 2, -h, w * vis, h);
+  X.save(); X.translate(cx, by - hop * S - fl); X.scale(c.dir * (LEFT.has(c.sp) ? -1 : 1), sq); const g = GLOW[c.v]; if (g) { X.shadowColor = g; X.shadowBlur = 20; }
+  if (LOOKED.test(c.mods)) { const pic = lookPic(c, im, f, crop, vis, cut), u = w / 32;
+    if (ghost) { X.globalAlpha = .62 - .1 * Math.sin(now / 560 + c.ph); if (!g) { X.shadowColor = "rgba(190,220,255,.9)"; X.shadowBlur = 18; } }
+    drawLook(c, pic, -w * vis / 2, -h - 12 * u, w * vis, h + 12 * u, u, now); X.globalAlpha = 1; }
+  else { X.drawImage(im, f * fw + crop * fw + .01, ROWS.indexOf(c.v) * fh + .01, fw * vis - .02, fh * (1 - cut) - .02, -w * vis / 2, -h, w * vis, h);
   const hi = c.hat && hatImgs[c.sp]; if (hi && hi.width) { const hw = hi.width / 8, u = hw / 32, hh = 44 - 32 * cut;      // same frame, so the hat bobs along
-    X.drawImage(hi, (f + crop) * hw + .01, Math.max(0, HATS.indexOf(c.hat)) * 44 * u + .01, hw * vis - .02, hh * u - .02, -w * vis / 2, -h - w * 12 / 32, w * vis, w * hh / 32); }
-  X.restore();
-  if (NAMES && !isWild(c)) { X.font = "700 19px 'Segoe UI',sans-serif"; X.textAlign = "center"; const ty = by - h * sq - hop * S - 12, tw = X.measureText(c.user).width + 18; X.fillStyle = "rgba(30,24,52,.72)"; X.beginPath(); X.roundRect(cx - tw / 2, ty - 18, tw, 25, 9); X.fill(); X.fillStyle = tagFill(c.tag, cx - tw / 2, tw, now); X.fillText(c.user, cx, ty); }
+    X.drawImage(hi, (f + crop) * hw + .01, Math.max(0, HATS.indexOf(c.hat)) * 44 * u + .01, hw * vis - .02, hh * u - .02, -w * vis / 2, -h - w * 12 / 32, w * vis, w * hh / 32); } }
+  X.restore(); { const y0 = by - h * sq - hop * S - fl; twinkles.push(() => drawTwinkles(c, cx, y0, w * vis, h * sq, now)); }      // painted after the night tint, so they really shine
+  if (NAMES && !isWild(c)) { X.font = "700 19px 'Segoe UI',sans-serif"; X.textAlign = "center"; const ty = by - h * sq - hop * S - fl - 12, tw = X.measureText(c.user).width + 18; X.fillStyle = "rgba(30,24,52,.72)"; X.beginPath(); X.roundRect(cx - tw / 2, ty - 18, tw, 25, 9); X.fill(); X.fillStyle = tagFill(c.tag, cx - tw / 2, tw, now); X.fillText(c.user, cx, ty); }
   if (c.st === "sleep") for (let i = 0; i < 3; i++) { const p = (now / 2600 + i / 3 + c.ph) % 1; X.globalAlpha = Math.sin(p * 3.14); X.fillStyle = "#fff"; X.font = `800 ${16 + p * 16}px 'Segoe UI'`; X.fillText("z", cx + c.dir * w * .3 + p * 26, by - h * .75 - p * 46); X.globalAlpha = 1; } }
 function light(x, y, r, col, a) { const g = X.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col); g.addColorStop(1, "rgba(0,0,0,0)"); X.globalAlpha = a; X.globalCompositeOperation = "lighter"; X.fillStyle = g; X.fillRect(x - r, y - r, r * 2, r * 2); X.globalAlpha = 1; X.globalCompositeOperation = "source-over"; }
 const disc2 = (col, cx, cy, r) => { X.fillStyle = col; for (let y = -r | 0; y <= r; y++) { const w = Math.round(Math.sqrt(Math.max(0, r * r - y * y))); X.fillRect(Math.round(cx - w) * S, Math.round(cy + y) * S, w * 2 * S, S); } };
@@ -416,6 +469,7 @@ function frame(now) {
       for (let i = 0; i < 3; i++) { const p = (now / 4200 + i / 3) % 1; X.globalAlpha = .8 * (1 - p); R(t.spooky ? "#b6f58a" : "#ffb35c", FIRE.x + Math.sin(p * 5 + i * 2) * 4, FIRE.y - 12 - p * 24, 1, 1); X.globalAlpha = 1; } } } }].sort((a, b) => a.y - b.y);
   list.forEach(o => o.d());
   if (t.tint) { X.globalAlpha = t.tint[1]; X.fillStyle = t.tint[0]; X.fillRect(0, 0, 1920, 1080); X.globalAlpha = 1; }
+  twinkles.splice(0).forEach(q => q());
   if (t.fire) light(FIRE.x * S, (FIRE.y - 8) * S, 330 + Math.sin(now / 1100) * 9, t.spooky ? "#5fbf3a" : "#ff8a3a", .42);
   props.filter(p => p.lit).forEach((p, i) => light(p.x * S, (p.y - 8) * S, 110 + Math.sin(now / 900 + i) * 6, "#ff9a2e", .5));
   for (let i = 0; i < (t.flies || 0); i++) { const x = (W / 2 + Math.sin(now / 5200 + i * 2.4) * 210 + Math.sin(now / 1700 + i) * 18) * S, y = (190 + Math.sin(now / 3900 + i * 1.7) * 55) * S, a = .5 + .5 * Math.sin(now / 520 + i * 2); light(x, y, 34, t.spooky ? "#b48cff" : "#e9ff8a", a * .8); X.globalAlpha = a; X.fillStyle = t.spooky ? "#e0c8ff" : "#faffc8"; X.fillRect(x - 3, y - 3, 6, 6); X.globalAlpha = 1; }
