@@ -717,11 +717,11 @@ function showHome() {
   const S = streamList(), s = S[S.length - 1]; let stream = "";
   if (s) {
     const pub = s.finds.filter(f => vis(f.c.finder)), [best] = Object.entries(countBy(pub, f => f.c.finder)).sort((a, b) => b[1] - a[1]);
-    const rare = pub.map(f => ({ c: f.c, o: critterOdds(f.c).odds })).filter(x => isFinite(x.o)).sort((a, b) => b.o - a.o)[0];
+    const rare = pub.map(f => ({ c: f.c, o: critterOdds(f.c).odds })).sort((a, b) => b.o - a.o)[0];
     stream = `<section class="board hm-stream"><h3>📅 ${L("Last stream", "Letzter Stream")} <small>${new Date(s.a).toLocaleDateString(LANG, { weekday: "long", day: "numeric", month: "long" })}</small></h3>
       <div class="hm-big"><b>${fmt(s.finds.length)}</b> ${L("critters found", "Critter gefunden")}</div>
       ${best ? `<p>🥇 ${L("Most finds:", "Meiste Funde:")} <b>${esc(best[0])}</b> (${best[1]})</p>` : ""}
-      ${rare ? `<a class="hm-rare" href="#critter=${rare.c.gid}">${sprite(rare.c.species, variantOf(rare.c), { scale: 2, shiny: rare.c.shiny, xmas: rare.c.xmas, mod: rare.c.mods })}<span>💎 ${L("Rarest find", "Seltenster Fund")}<b>${esc(critterName(rare.c))}</b><small>${t("oneIn", oneIn(rare.o))} · ${esc(rare.c.finder)}</small></span></a>` : ""}
+      ${rare ? `<a class="hm-rare" href="#critter=${rare.c.gid}">${sprite(rare.c.species, variantOf(rare.c), { scale: 2, shiny: rare.c.shiny, xmas: rare.c.xmas, mod: rare.c.mods })}<span>💎 ${L("Rarest find", "Seltenster Fund")}<b>${esc(critterName(rare.c))}</b><small>${isFinite(rare.o) ? t("oneIn", oneIn(rare.o)) : "👾 " + t("oneIn", "???")} · ${esc(rare.c.finder)}</small></span></a>` : ""}
       <a class="hm-link" href="#recap">${L("All streams →", "Alle Streams →")}</a></section>`;
   }
   $("#app").innerHTML = `
@@ -1774,7 +1774,7 @@ function showRecap() {
   const oddsTxt = o => isFinite(o) ? t("oneIn", oneIn(o)) : "👾 " + t("oneIn", "???");
   const row = (f, right, top) => `<div class="rm rm-click${top ? " rm-top" : ""}" data-k="${RARE_ROWS.push({ c: f.c }) - 1}" tabindex="0">${sprite(f.c.species, variantOf(f.c), { scale: 2, shiny: f.c.shiny, xmas: f.c.xmas, mod: f.c.mods })}
     <div class="rm-t"><b>${esc(critterName(f.c))}</b>${f.c.nick ? ` “${esc(f.c.nick)}”` : ""}<small>${plink(f.c.finder)} · ${clock(f.x)}</small></div><div class="rm-o">${right}</div></div>`;
-  const rarest = pub.map(f => ({ f, o: critterOdds(f.c).odds })).filter(x => isFinite(x.o)).sort((a, b) => b.o - a.o).slice(0, 5);
+  const rarest = pub.map(f => ({ f, o: critterOdds(f.c).odds })).sort((a, b) => b.o - a.o).slice(0, 5);
   const special = pub.filter(f => f.c.shiny || isLeg(f.c) || looksOf(f.c).length);
   const habs = Object.entries(countBy(C, c => c.habitat)).sort((a, b) => b[1] - a[1]), els = Object.entries(countBy(C.filter(c => c.element), c => c.element)).sort((a, b) => b[1] - a[1]);
   const d0 = new Date(s.a).toISOString().slice(0, 10), d1 = new Date(s.b).toISOString().slice(0, 10), later = S.slice(k + 1).some(o => new Date(o.a).toISOString().slice(0, 10) === d1);
