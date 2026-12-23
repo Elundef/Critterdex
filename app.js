@@ -1736,10 +1736,12 @@ function streamList() {
     run.push(x);
   }
   if (real.length && run.length && real[0].a - run[run.length - 1] < H) real[0].a = run[0]; else flush();   // the bot started counting in the middle of a stream
-  return [...out, ...real].map(s => {
+  return [...out, ...real].map((s, i, all) => {
+    // the bot notices a new stream up to a minute late: finds from the 2 minutes before count too (unless they belong to the stream before)
+    const from = Math.min(s.a, Math.max(s.a - 120000, i ? all[i - 1].b + 120001 : 0)), to = Math.min(s.b + 120000, i + 1 < all.length ? all[i + 1].a - 1 : Infinity);
     const finds = [];
-    DATA.players.forEach(p => p.list.forEach(c => { const x = +new Date(c.time); if (x >= s.a && x <= s.b + 120000) finds.push({ c, x, owner: p }); }));
-    return { ...s, finds: finds.sort((p, q) => p.x - q.x), id: new Date(s.a).toISOString().slice(0, 16) };
+    DATA.players.forEach(p => p.list.forEach(c => { const x = +new Date(c.time); if (x >= from && x <= to) finds.push({ c, x, owner: p }); }));
+    return { ...s, from, to, finds: finds.sort((p, q) => p.x - q.x), id: new Date(s.a).toISOString().slice(0, 16) };
   }).filter(s => s.finds.length);
 }
 function showRecap() {
@@ -1751,13 +1753,13 @@ function showRecap() {
   const isLeg = c => SPECIES[c.species].rarity === "legendary", mins = Math.max(1, Math.round((s.b - s.a) / 60000));
   const finders = Object.entries(countBy(C, c => c.finder)).sort((a, b) => b[1] - a[1]), shown = finders.filter(([n]) => vis(n));
   const n = { sh: C.filter(c => c.shiny).length, leg: C.filter(isLeg).length, look: C.filter(c => looksOf(c).length).length, hat: C.filter(c => c.xmas).length, fw: C.filter(c => fwOf(c)).length };
-  const duels = P.reduce((m, p) => m + (p.duels || []).filter(d => d[2] && +new Date(d[0]) >= s.a && +new Date(d[0]) <= s.b + 120000).length, 0);   // counted once, at the winner
+  const duels = P.reduce((m, p) => m + (p.duels || []).filter(d => d[2] && +new Date(d[0]) >= s.from && +new Date(d[0]) <= s.to).length, 0);   // counted once, at the winner
   const firstOf = {}; P.forEach(p => p.list.forEach(c => { if (!firstOf[c.species] || c.time < firstOf[c.species].time) firstOf[c.species] = c; }));
   const fresh = F.filter(f => firstOf[f.c.species] === f.c), pub = F.filter(f => vis(f.c.finder));
   const rec = v => S.length > 1 && v(s) > 0 && S.every(o => o === s || v(o) < v(s)) ? ` <em class="rec" title="${esc(L("most of any stream", "die meisten aller Streams"))}">🏅</em>` : "";
 
   // finds over time, 15-minute steps
-  const Q = 15 * 60000, a0 = Math.floor(s.a / Q) * Q, cols = Array.from({ length: Math.floor((F[F.length - 1].x - a0) / Q) + 1 }, (_, i) => ({ x: a0 + i * Q, f: [] }));
+  const Q = 15 * 60000, a0 = Math.floor(Math.min(s.a, F[0].x) / Q) * Q, cols = Array.from({ length: Math.floor((F[F.length - 1].x - a0) / Q) + 1 }, (_, i) => ({ x: a0 + i * Q, f: [] }));
   F.forEach(f => cols[Math.max(0, Math.floor((f.x - a0) / Q))].f.push(f.c));
   const max = Math.max(...cols.map(c => c.f.length)), every = Math.ceil(cols.length / 9);
   // one icon per kind of special find, the rarest kinds on top, stacked above the bar
