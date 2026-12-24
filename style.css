@@ -244,6 +244,9 @@ button.tile:hover { border-color: var(--accent); }
 .tree.crown { grid-template-columns: minmax(0, 420px); justify-content: center; margin-top: 14px; }
 @media (max-width: 900px) { .tree { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 520px) { .tree { grid-template-columns: 1fr; } }
+.sk-dust { position: sticky; top: calc(var(--hdr, 0px) + 8px); z-index: 4; text-align: center; margin: 0 0 12px; pointer-events: none; }   /* stays in view while you scroll through the tree */
+.sk-dust span { display: inline-block; padding: 6px 16px; border-radius: 99px; background: #2b2350; border: 2px solid #ffd166; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
+.sk-dust b { color: #ffd166; font-size: 18px; }
 .branch { display: flex; flex-direction: column; }
 .link { width: 4px; height: 14px; margin: 0 auto; background: rgba(255,255,255,.25); border-radius: 2px; }
 .skill { background: rgba(255,255,255,.06); border: 2px solid rgba(255,255,255,.12); border-radius: 14px; padding: 10px 12px; text-align: left; }

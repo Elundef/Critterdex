@@ -311,12 +311,21 @@ function openPendingCard() {
 //  · raw file every 20 s (no limit; GitHub may cache it for a while)
 //  · GitHub API (always fresh, 60 asks/hour per visitor): spaced by the limit it reports, about once a minute
 let POLL_LAST = "", API_NEXT = 20000;
+const windFx = fx => ("," + (fx || "") + ",").includes(",wind,");
+// 💨 Second Wind is ready until it was used in the current habitat (every find says if it was found with it)
+function windReady(p) {
+  if (!(p.skills || {}).wind || !DATA.habitatSince) return false;
+  const used = p.list.filter(c => c.finder === p.name && windFx(c.fx)).map(c => c.time)
+    .concat(LIVE.filter(x => x && x.p === p.name && Array.isArray(x.c) && windFx(x.c[8])).map(x => x.c[5]), p.windAt || "").filter(Boolean);
+  return !used.some(t => Date.parse(t) >= Date.parse(DATA.habitatSince));
+}
 function applyData(d) {
   if (!d || !d.updated || (POLL_LAST && d.updated <= POLL_LAST)) return;
   POLL_LAST = d.updated;
   Object.assign(DATA, { habitat: d.habitat, habitatSince: d.habitatSince, swarm: d.swarm, visitor: d.visitor, weather: d.weather });   // keeps the countdown right
   (d.players || []).forEach(n => {                          // cooldown bar: newest cooldown + last find
     const p = DATA.players.find(x => x.name === n.name); if (!p) return;
+    p.windAt = (n.critters || []).filter(a => a[4] === n.name && windFx(a[8])).reduce((m, a) => a[5] > m ? a[5] : m, "");
     p.cd = n.cd; p.lastSeen = (n.critters || []).filter(a => a[4] === n.name).reduce((m, a) => a[5] > m ? a[5] : m, "");
   });
   header();
@@ -372,7 +381,7 @@ function cooldownBar() {
   const left = Math.min(cd, Math.ceil(cd - ago)), ready = left <= 0;
   el.classList.toggle("ready", ready);
   el.innerHTML = `<span>${ready ? "✅ " + L("Ready to <code>!explore</code>", "Bereit für <code>!explore</code>")
-    : `⏳ ${L("Next <code>!explore</code> in", "Nächstes <code>!explore</code> in")} <b>${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}</b>`}</span>
+    : `⏳ ${L("Next <code>!explore</code> in", "Nächstes <code>!explore</code> in")} <b>${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}</b>${windReady(p) ? ` · 💨 ${L("Second Wind ready", "Zweiter Atem bereit")}` : ""}`}</span>
     <div class="bar"><i style="width:${ready ? 100 : Math.max(0, 100 - left / cd * 100)}%"></i></div>`;
 }
 setInterval(cooldownBar, 1000);
@@ -1865,6 +1874,10 @@ function buddyPerk(b) {
   return parts.length ? `${t("perk")}: ${parts.join(" · ")}` : t("noperk");
 }
 
+// how much room the page header takes at the top: the Stardust counter stays right below it
+const headRoom = () => { const h = document.querySelector("header"); if (h) document.documentElement.style.setProperty("--hdr", (getComputedStyle(h).position === "sticky" ? h.offsetHeight : 0) + "px"); };
+addEventListener("resize", headRoom); setInterval(headRoom, 1500);
+
 function skillTree(p) {
   const defs = DATA.skillTree || [];
   if (!defs.length) return "";
@@ -1886,7 +1899,8 @@ function skillTree(p) {
   const cols = BASE.map(b => `<div class="branch">${defs.filter(d => d.branch === b).map(node).join('<div class="link"></div>')}</div>`).join("");
   const crown = defs.filter(d => d.branch === "crown").map(node).join("");
   return `<h2>🌳 ${t("tree")}</h2><p class="howto-note">${t("treeNote")}</p>
-    <div class="tree">${cols}</div><div class="tree crown">${crown}</div>`;
+    <div class="sk-wrap"><div class="sk-dust"><span>✨ <b>${fmt(p.stardust)}</b> ${L("Stardust", "Sternenstaub")}</span></div>
+    <div class="tree">${cols}</div><div class="tree crown">${crown}</div></div>`;
 }
 
 function duelHistory(p) {

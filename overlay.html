@@ -155,32 +155,29 @@
   .toast .tag { font-size: 18px; font-weight: 800; color: #ffe27a; }
 
   /* ---------- 🌈 holo / 📼 retro / 👻 ghost: their own centre show ---------- */
-  /* 🌈 holo: the critter on a holographic trading card that tilts in the light */
-  .stage.holo .dim { background: radial-gradient(circle, rgba(36, 20, 66, .45) 0, rgba(10, 6, 24, .8) 70%); }
-  .stage.holo .prism { position: absolute; width: 1500px; height: 1500px; left: 50%; top: 50%; margin: -750px 0 0 -750px;
-    background: conic-gradient(#ff5e7e, #ffd05e, #6eff9a, #5ec8ff, #c27eff, #ff5e7e); opacity: .22; mix-blend-mode: screen;
-    -webkit-mask: radial-gradient(circle, #000 0, transparent 50%); mask: radial-gradient(circle, #000 0, transparent 50%);
-    animation: spin 16s linear infinite, fade 1.2s both; }
-  .stage.holo .hero { perspective: 900px; }
-  .holo-card { position: relative; padding: 34px 40px 26px; border-radius: 26px; border: 6px solid transparent;
-    background: linear-gradient(160deg, #2a1f4a, #17112b) padding-box,
-                linear-gradient(90deg, #ff5e7e, #ffd05e, #6eff9a, #5ec8ff, #c27eff, #ff5e7e) border-box;
-    background-size: 100% 100%, 300% 100%;
-    box-shadow: 0 0 40px rgba(194, 126, 255, .45), 0 18px 40px rgba(0, 0, 0, .5);
-    animation: htilt 4s ease-in-out infinite, hborder 3s linear infinite; }
-  @keyframes hborder { to { background-position: 0 0, 300% 0; } }
-  .holo-card .foil { position: absolute; inset: 0; border-radius: 26px; pointer-events: none; mix-blend-mode: screen; opacity: .22;
-    background: repeating-linear-gradient(115deg, #ff5e7e 0, #ffd05e 40px, #6eff9a 80px, #5ec8ff 120px, #c27eff 160px, #ff5e7e 200px);
-    background-size: 400px 100%; animation: foil 4s ease-in-out infinite; }
-  .holo-card .glare { position: absolute; inset: 0; border-radius: 26px; pointer-events: none; mix-blend-mode: screen;
-    background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, .55) 49%, transparent 60%); background-size: 260% 100%;
-    animation: glare 4s ease-in-out infinite; }
-  @keyframes htilt { 0%, 100% { transform: rotateY(-16deg) rotateX(4deg); } 50% { transform: rotateY(16deg) rotateX(-4deg); } }
-  @keyframes foil { 0%, 100% { background-position: 0 0; } 50% { background-position: 200px 0; } }
-  @keyframes glare { 0%, 100% { background-position: 110% 0; } 50% { background-position: -10% 0; } }
-  .stage.holo .title { display: flex; align-items: center; gap: 22px; }
-  .stage.holo .title .ht { display: inline-block; text-shadow: none; filter: drop-shadow(0 4px 0 #1a1430) drop-shadow(0 0 12px rgba(255, 255, 255, .5)); background: linear-gradient(90deg, #ff5e7e, #ffd05e, #6eff9a, #5ec8ff, #c27eff, #ff5e7e);
-    background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: rainbow 2s linear infinite; }
+  /* 🌈 holo: a calm title sequence: straight retro stripes like cut paper, the critter as a dark shape in front of them, then the light comes on */
+  .stage.holo { animation: hout .9s ease-in var(--out) both; }
+  @keyframes hout { to { opacity: 0; } }
+  .stage.holo .dim { background: radial-gradient(circle, rgba(36, 20, 66, .6) 0, rgba(10, 6, 24, .9) 70%); }
+  .stage.holo canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .stage.holo .hero { animation: none; }
+  .stage.holo .surf { filter: brightness(0) drop-shadow(0 16px 16px rgba(10, 6, 24, .6)); opacity: 0; transition: filter 1.5s ease-in-out, opacity 1.3s; }
+  .stage.holo.dark .surf { opacity: 1; }
+  /* after a big moment's countdown its silhouette simply stays (same place, same glow) and the rest of the countdown fades out behind it */
+  .stage.holo.big .dim { animation: none; }
+  .stage.holo.big .surf { filter: brightness(0) drop-shadow(0 0 5px #cdbcff) drop-shadow(0 0 22px #7a62e0); }
+  .stage.holo .mega.bye { animation: hout 1.2s ease-in-out both; }
+  .stage.holo .mega.bye * { animation: none !important; }
+  .stage.holo .mega.bye .mhero { visibility: hidden; }
+  .stage.holo.on .surf { filter: brightness(1) drop-shadow(0 16px 16px rgba(10, 6, 24, .6)); }
+  .stage.holo .bigflash { display: none; }
+  .stage.holo:not(.on) .title, .stage.holo:not(.on) .sub, .stage.holo:not(.on) .bigodds, .stage.holo:not(.on) .note { visibility: hidden; }
+  .stage.holo .title { display: flex; justify-content: center; font-size: 112px; animation: none; }
+  .stage.holo .title i { font-style: normal; display: inline-block; color: var(--c); margin: 0 9px; }
+  .stage.holo.on .title i { animation: hletter 2.2s cubic-bezier(.15, .7, .2, 1) calc(var(--i) * .12s) both; }
+  @keyframes hletter { from { transform: translateX(calc((var(--i) - 2) * 46px)); opacity: 0; } }
+  .stage.holo.on .sub { animation: fade 1.4s .9s both; }
+  .stage.holo.on .bigodds { animation: fade 1.4s 1.5s both; }
   .stage.retro .dim { background: rgba(15, 56, 15, .78); }
   .stage.retro .lcd { position: absolute; inset: 0; pointer-events: none; opacity: .35;
     background: repeating-linear-gradient(0deg, rgba(0,0,0,.5) 0 2px, transparent 2px 6px), repeating-linear-gradient(90deg, rgba(0,0,0,.3) 0 2px, transparent 2px 6px); }
@@ -278,7 +275,11 @@
   .mega .col { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
   .mega .who { font-size: 44px; font-weight: 900; animation: fade .7s .35s both; }
   .mega .mhero { position: relative; height: 400px; display: flex; align-items: flex-end; justify-content: center; animation: fade 1s .5s both; }
-  .mega .msil { filter: brightness(0) drop-shadow(0 0 5px #cdbcff) drop-shadow(0 0 22px #7a62e0); }
+  .mega .msil { filter: brightness(0) drop-shadow(0 0 5px #cdbcff) drop-shadow(0 0 22px #7a62e0); opacity: 0; transition: opacity .7s; }
+  .mega.sil .msil, .mega.open .msil { opacity: 1; }
+  .mega .mq { position: absolute; left: 50%; top: 58%; width: 420px; height: 420px; margin: -210px 0 0 -210px; border-radius: 50%; transition: opacity 1s;
+    background: radial-gradient(circle, rgba(255, 255, 255, .95) 0, rgba(214, 200, 255, .6) 9%, rgba(140, 114, 240, .28) 30%, rgba(122, 98, 224, 0) 68%); }
+  .mega.sil .mq, .mega.open .mq { opacity: 0; }
   .mega .one { font-size: 46px; font-weight: 900; margin-top: 22px; color: #d9ceff; animation: fade .5s 1s both; }
   .mega .num { font-size: 136px; font-weight: 900; line-height: 1.05; font-variant-numeric: tabular-nums; letter-spacing: 2px; animation: fade .5s 1s both; transform-origin: 50% 60%; }
   .mega .mnote { font-size: 34px; font-weight: 800; min-height: 46px; color: #d9ceff; }
@@ -359,8 +360,8 @@ function glitchScene(e, el, lang) {
     <div class="scan"></div><div class="rgb"></div>`;
   return ms;
 }
-// 💎 a find rarer than 1 in 150,000 (the bot sends its odds then): silhouette, the odds count up, reveal
-const MEGA = { start: 1.3, count: 5.4, reveal: 7.2, ms: 15500 };
+// 💎 a find rarer than 1 in 150,000 (the bot sends its odds then): a small light that grows while the odds count up, the silhouette only shortly before the end, reveal
+const MEGA = { start: 1.3, count: 5.4, sil: 5.2, reveal: 7.2, ms: 15500 };
 // Critters with a show of their own (ghost, holo, retro, shiny, legendary) only get the countdown here; then their own show plays, with the odds in it.
 const ownShow = e => e.shiny || e.rarity === "legendary" || modsOf(e).some(m => ["holo", "retro", "ghost"].includes(m));
 function megaScene(e, el, lang) {
@@ -369,10 +370,10 @@ function megaScene(e, el, lang) {
   el.className = "mega"; el.style.cssText = `--out:${own ? 99 : MEGA.ms / 1000 - .7}s;--g:${g}`;
   el.innerHTML = `<div class="night"></div><canvas width="${W}" height="${H}"></canvas>
     <div class="col"><div class="who out">${esc(e.user)} ${de ? "hat etwas gefunden…" : "found something…"}</div>
-      <div class="mhero"><div class="msil">${sprite(e, 8)}</div></div>
+      <div class="mhero"><div class="mq"></div><div class="msil">${sprite(e, 8)}</div></div>
       <div class="one out">${de ? "1 zu" : "1 in"}</div><div class="num out">1</div>
       <div class="mname out">${e.rarity === "legendary" ? "👑 " : ""}${esc(e.name)}</div><div class="mnote out"></div></div><div class="white"></div>`;
-  const $ = q => el.querySelector(q), X = $("canvas").getContext("2d"), num = $(".num"), note = $(".mnote"), sil = $(".msil"), name = $(".mname"), rnd = (a, b) => a + Math.random() * (b - a);
+  const $ = q => el.querySelector(q), X = $("canvas").getContext("2d"), num = $(".num"), note = $(".mnote"), sil = $(".msil"), glow = $(".mq"), name = $(".mname"), rnd = (a, b) => a + Math.random() * (b - a);
   const COL = ["#ffffff", "#cdbcff", "#8f7fd8", "#ffe7a0", g], stars = Array.from({ length: 150 }, () => ({ a: rnd(0, 6.283), r: rnd(6, 290), z: rnd(.4, 1), c: COL[Math.random() * COL.length | 0] }));
   let bits = [], t0 = 0, last = 0, open = false, mile = 0; name.style.display = "none";
   const steps = [[128, de ? "seltener als ein Legendärer…" : "rarer than a Legendary…"], [256, de ? "seltener als ein Shiny…" : "rarer than a Shiny…"], [150000, de ? "seltener als fast alles…" : "rarer than almost anything…"]];
@@ -395,7 +396,7 @@ function megaScene(e, el, lang) {
     if (!open) {
       num.textContent = Math.max(1, Math.round(q >= 1 ? e.odds : Math.exp(Math.log(e.odds) * k))).toLocaleString(loc);
       num.style.transform = `scale(${(.62 + .38 * k).toFixed(3)})`;
-      const j = q > 0 && q < 1 ? k * 5 : 0; sil.style.transform = `translate(${rnd(-j, j).toFixed(1)}px,${rnd(-j, j).toFixed(1)}px) scale(${(.86 + .14 * k).toFixed(3)})`;
+      const j = q > 0 && q < 1 ? k * 5 : 0; if (own && s > MEGA.reveal - .5) MEGA.box = sil.querySelector(".spr").getBoundingClientRect(); sil.style.transform = `translate(${rnd(-j, j).toFixed(1)}px,${rnd(-j, j).toFixed(1)}px) scale(${(.86 + .14 * k).toFixed(3)})`; glow.style.transform = `scale(${(.18 + .82 * k + .03 * Math.sin(s * 9)).toFixed(3)})`; if (s >= MEGA.sil) el.classList.add("sil");
       const val = Math.exp(Math.log(e.odds) * k); let m = mile; while (m < steps.length && val >= steps[m][0]) m++;
       if (m !== mile) { mile = m; note.textContent = steps[m - 1][1]; note.classList.remove("bump"); void note.offsetWidth; note.classList.add("bump"); }
       if (s >= MEGA.reveal && !own) {
@@ -411,8 +412,78 @@ function megaScene(e, el, lang) {
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
-  if (own) { queue.unshift({ ...e, odds: 0, big: e.odds }); return MEGA.reveal * 1000; }
+  if (own) { MEGA.el = el; MEGA.t0 = performance.now(); queue.unshift({ ...e, odds: 0, big: e.odds }); return MEGA.reveal * 1000; }
   return MEGA.ms;
+}
+// 🌈 Holo: a calm title sequence. Five straight retro stripes like cut paper slide in slowly, take one wide soft bend and climb out of the screen.
+// The critter fades in as a dark shape in front of them, then the light comes on; a slow camera push all the way through. At the end it surfs off along the stripes.
+const HOLO = { dark: 1.7, land: 3.6, ms: 11500, ride: 8.8 }, HOLO_COL = ["#d9412f", "#f08a2b", "#f6c944", "#4fae7b", "#2f86c4"];
+function holoScene(e, el, lang) {
+  const W = 960, H = 540, CX = W / 2, ms = HOLO.ms, rnd = (a, b) => a + Math.random() * (b - a);
+  HOLO.ride = ms / 1000 - 2.7 + (e.big ? 3 : 0);               // when it surfs off (a big moment lasts 3 s longer); the sound uses it too
+  el.className = "stage holo"; el.style.cssText = `--c1:#ffd05e;--out:${(ms - 900) / 1000}s`;
+  el.innerHTML = `<div class="dim"></div><canvas width="${W}" height="${H}"></canvas>
+    <div class="hero"><div class="surf">${sprite(e, 9)}</div></div>
+    <div class="title out">${[..."HOLO!"].map((c, i) => `<i style="--i:${i};--c:${HOLO_COL[i]}">${c}</i>`).join("")}</div>
+    <div class="sub out">${esc(e.user)} · ${esc(e.name)}</div>`;
+  const X = el.querySelector("canvas").getContext("2d"), hero = el.querySelector(".hero"), surf = el.querySelector(".surf"), cv = X.canvas;
+  const clamp = v => Math.min(1, Math.max(0, v)), soft = v => { v = clamp(v); return v * v * (3 - 2 * v); };
+  const old = e.big && MEGA.box ? MEGA.el : null; let from = null;
+  if (old) { el.classList.add("big", "dark"); old.classList.add("bye"); el.insertBefore(old, cv); setTimeout(() => old.remove(), 1300); }
+  let t0 = 0, last = 0, CY = 200, dust = [];
+  // the middle line: dead straight from the left to behind the critter, then one wide soft bend and straight up to the right, getting wider
+  const mid = x => CY - .66 * 42 * Math.log(1 + Math.exp((x - CX - 165) / 42));
+  const wide = x => 22 + 26 * Math.pow(clamp((x - CX - 60) / 420), 1.4);
+  const slope = (x, s) => Math.atan2(mid(x + 4, s) - mid(x - 4, s), 8);
+  const at = (x, off, s) => { const a = slope(x, s); return [x - Math.sin(a) * off, mid(x, s) + Math.cos(a) * off]; };
+  const band = (c, x0, x1, mide, w, s, cap) => {              // a piece of one stripe from x0 to x1
+    if (x1 - x0 < 1) return;
+    const n = Math.max(2, Math.ceil((x1 - x0) / 14)), up = [], dn = [];
+    for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, m = mide * wide(x), h = w * wide(x) / 2; up.push(at(x, m - h, s)); dn.push(at(x, m + h, s)); }
+    X.fillStyle = c; X.beginPath(); for (const p of up) X.lineTo(p[0], p[1]);
+    if (cap) { const p = at(x1, mide * wide(x1), s), a = slope(x1, s); X.arc(p[0], p[1], w * wide(x1) / 2, a - Math.PI / 2, a + Math.PI / 2); }
+    for (const p of dn.reverse()) X.lineTo(p[0], p[1]);
+    if (cap) { const p = at(x0, mide * wide(x0), s), a = slope(x0, s); X.arc(p[0], p[1], w * wide(x0) / 2, a + Math.PI / 2, a + Math.PI * 1.5); }
+    X.fill();
+  };
+  const frame = now => {
+    if (!el.isConnected && t0) return;
+    if (!t0) { t0 = last = now; CY = (hero.offsetTop + hero.offsetHeight / 2) / el.offsetHeight * H + 14; }
+    const s = (now - t0) / 1000, dt = Math.min(.05, (now - last) / 1000), end = parseFloat(el.style.getPropertyValue("--out")) - 1.8; last = now;   // --out is later in a big moment
+    X.clearRect(0, 0, W, H);
+    for (let i = 4; i >= 0; i--) {                             // from the bottom layer up: every sheet drops a soft shadow on the next one
+      const a = -60 + (W + 160) * soft((s - end - .55 - i * .1) / 1.5), b = -60 + (W + 160) * soft((s - .1 - i * .28) / 2.3);
+      X.shadowColor = "rgba(10,6,24,.6)"; X.shadowBlur = 9; X.shadowOffsetY = 4; band(HOLO_COL[i], a, b, i - 2, 1.03, s); X.shadowColor = "transparent";
+      for (let n = 0; n < 2; n++) {                            // broad soft light, flowing slowly along each stripe
+        const L = 420, g = ((s * .085 + n * .5 + i * .11) % 1) * (W + 2 * L) - L, G = X.createLinearGradient(g, 0, g + L, 0);
+        G.addColorStop(0, "rgba(255,255,255,0)"); G.addColorStop(.75, "rgba(255,255,255,.34)"); G.addColorStop(1, "rgba(255,255,255,0)");
+        band(G, Math.max(a, g), Math.min(b, g + L), i - 2, .93, s);
+      }
+    }
+    // slow camera: everything comes a little closer, the critter drifts along with the stripes
+    const all = parseFloat(el.style.getPropertyValue("--out")) + .9, z = s / all, k = el.offsetHeight / H;
+    cv.style.transform = `scale(${(1 + .07 * z).toFixed(4)})`; cv.style.transformOrigin = `50% ${(CY / H * 100).toFixed(1)}%`;
+    const r = (s - end) / 1.5, go = r < 0 ? 0 : r < .22 ? -.045 * Math.sin(r / .22 * Math.PI) : Math.pow((r - .22) / .78, 1.9);      // leans back for a moment, then off it goes
+    const x = CX - 26 + 52 * Math.min(z, end / all) + (CX + 230) * go, on = clamp(r * 3);
+    surf.style.transform = `translate(${((x - CX) * k).toFixed(1)}px,${((mid(x) - mid(CX) - 14) * k).toFixed(1)}px) rotate(${(slope(x) * .7 * on - (r > 0 && r < .22 ? .12 * Math.sin(r / .22 * Math.PI) : 0)).toFixed(3)}rad) scale(${(.94 + .12 * z).toFixed(4)})`;
+    if (old) {                                                 // start exactly where the countdown's silhouette stood, then settle slowly
+      if (!from) {
+        const b = surf.querySelector(".spr").getBoundingClientRect(), o = MEGA.box, late = performance.now() - MEGA.t0;
+        from = { x: o.x + o.width / 2 - b.x - b.width / 2, y: o.y + o.height / 2 - b.y - b.height / 2, k: o.width / b.width };
+        for (const a of surf.getAnimations({ subtree: true })) if (/^walk/.test(a.animationName || "")) a.currentTime = late;   // same step of the walk
+      }
+      const q = 1 - soft(s / 2.6); if (q > 0) surf.style.transform = `translate(${(from.x * q).toFixed(1)}px,${(from.y * q).toFixed(1)}px) ${surf.style.transform} scale(${(1 + (from.k - 1) * q).toFixed(4)})`;
+    }
+    if (r > .2 && r < 1.1) for (let n = dt * 90; n > 0; n--) if (n >= 1 || Math.random() < n) { const q = x - rnd(20, 90); dust.push({ x: q, y: mid(q) + rnd(-2.3, 2.3) * wide(q), t: 0, d: rnd(.5, 1.2), k: rnd(2, 4) }); }   // sparkling wake
+    if (s > HOLO.dark) el.classList.add("dark");
+    if (s > HOLO.land) el.classList.add("on");
+    if (Math.random() < dt * 5) { const x = rnd(0, W); dust.push({ x, y: mid(x) + rnd(-2.4, 2.4) * wide(x), t: 0, d: rnd(1.6, 3), k: rnd(1, 2.2) }); }     // fine paper dust in the light
+    dust = dust.filter(d => (d.t += dt) < d.d);
+    for (const d of dust) { X.globalAlpha = .7 * Math.sin(d.t / d.d * Math.PI); X.fillStyle = "#fff"; X.fillRect(d.x + d.t * 14, d.y - d.t * 7, d.k, d.k); } X.globalAlpha = 1;
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+  return ms;
 }
 function sparkles(n, colors) {
   let h = "";
@@ -545,14 +616,15 @@ function next() {
       <div class="title out">✨ ${t(lang, "shiny")} ✨</div>
       <div class="sub out">${esc(e.user)} · ${esc(e.name)}</div>
       <div class="note out">${e.tries ? t(lang, "tries", e.tries) : ""}</div>`;
-  } else if (mods.some(m => ["holo", "retro", "ghost"].includes(m))) {
-    const m = ["holo", "ghost", "retro"].find(x => mods.includes(x));   // the rarest one picks the show
+  } else if (mods.includes("holo")) ms = holoScene(e, el, lang);   // the rarest one picks the show
+  else if (mods.some(m => ["retro", "ghost"].includes(m))) {
+    const m = ["ghost", "retro"].find(x => mods.includes(x));
     ms = 7000;
     el.className = "stage " + m;
-    el.style.cssText = `--c1:${{ holo: "#ffd05e", retro: "#9bbc0f", ghost: "#bcd4ff" }[m]};--out:${(ms - 600) / 1000}s`;
-    el.innerHTML = `<div class="dim"></div>${m === "retro" ? '<div class="lcd"></div>' : m === "holo" ? '<div class="prism"></div>' + sparkles(26, ["#ff5e7e", "#ffd05e", "#6eff9a", "#5ec8ff", "#c27eff"]) : ""}
-      <div class="hero">${m === "holo" ? `<div class="holo-card">${sprite(e, 7)}<div class="foil"></div><div class="glare"></div></div>` : sprite(e, 7)}</div>
-      <div class="title out">${{ holo: '<span>🌈</span><span class="ht">HOLO!</span><span>🌈</span>', retro: "▶ RETRO ◀", ghost: lang === "de" ? "👻 GEIST 👻" : "👻 GHOST 👻" }[m]}</div>
+    el.style.cssText = `--c1:${{ retro: "#9bbc0f", ghost: "#bcd4ff" }[m]};--out:${(ms - 600) / 1000}s`;
+    el.innerHTML = `<div class="dim"></div>${m === "retro" ? '<div class="lcd"></div>' : ""}
+      <div class="hero">${sprite(e, 7)}</div>
+      <div class="title out">${{ retro: "▶ RETRO ◀", ghost: lang === "de" ? "👻 GEIST 👻" : "👻 GHOST 👻" }[m]}</div>
       <div class="sub out">${esc(e.user)} · ${esc(e.name)}</div>`;
   } else {
     ms = 4700;
@@ -582,7 +654,7 @@ if (Q.get("soundtest")) addEventListener("load", () => {
   const b = document.createElement("div");
   b.style.cssText = "position:fixed;left:12px;top:12px;display:flex;flex-wrap:wrap;gap:8px;max-width:600px;z-index:9;font:16px sans-serif;background:#1e1834;padding:14px;border-radius:12px";
   b.innerHTML = `<div style="width:100%;color:#fff;font-weight:700;margin-bottom:4px">🔊 Click a button to hear the sound</div>` + Object.keys(SFX).map(k => `<button data-k="${k}" style="padding:10px 16px;border-radius:8px;border:0;background:#8f7fd8;font-size:16px;color:#fff;cursor:pointer">${k}</button>`).join("");
-  const tag = d => d.odds ? "1 in 150,000+" + (d.mods === "ghost" ? " ghost" : "") : d.critters === "found" ? (d.mods ? d.mods.replace(",", " + ") : (d.xmas ? "xmas" : "found (silent)")) : d.critters === "legendary" && d.shiny ? "shiny legendary" : d.critters;
+  const tag = d => d.odds ? "1 in 150,000+" + (ownShow(d) ? " " + [d.shiny && "shiny", d.rarity === "legendary" && "legendary", ["holo", "ghost", "retro"].find(m => modsOf(d).includes(m))].filter(Boolean).join(" ") : "") : d.critters === "found" ? (d.mods ? d.mods.replace(",", " + ") : (d.xmas ? "xmas" : "found (silent)")) : d.critters === "legendary" && d.shiny ? "shiny legendary" : d.critters;
   b.innerHTML += `<div style="width:100%;color:#fff;font-weight:700;margin:10px 0 4px">🎬 Animation + sound (one plays after the other)</div>`
     + DEMO.map((d, i) => `<button data-d="${i}" style="padding:10px 16px;border-radius:8px;border:0;background:#e3405b;color:#fff;cursor:pointer;font-size:16px">${tag(d)}</button>`).join("");
   b.onclick = e => { const k = e.target.dataset.k, d = e.target.dataset.d; if (k) play(k); if (d) { ac(); push(DEMO[+d]); } };
@@ -668,9 +740,17 @@ const SFX = {
     tone("triangle", NOTE(48), 1.0, 1.5, .3);
     [108, 112].forEach((n, i) => tone("sine", NOTE(n), 1.1 + i * .2, .3, .05));
   },
-  holo: () => { tone("sine", 300, .05, 1.4, .1, 1600);
-    [72, 76, 79, 83, 86, 91, 95].forEach((n, i) => { tone("triangle", NOTE(n), .2 + i * .09, .6, .1); tone("triangle", NOTE(n) * 1.006, .2 + i * .09, .6, .07); });
-    for (let i = 0; i < 8; i++) tone("sine", NOTE(96 + (i * 7) % 12), .9 + i * .13, .3, .06); },
+  holo: () => {                                                                                                    // timed to holoScene: a calm, slightly mysterious title tune, the light comes on at HOLO.land
+    const B = HOLO.land, soft = (n, t, d, v) => { tone("triangle", NOTE(n), t, d, v); tone("sine", NOTE(n) * 1.003, t, d * 1.2, v * .8); };
+    for (let i = 0; i < 5; i++) noise(.1 + i * .28, .9, .018, 900 + i * 350);                                                                                  // paper sliding
+    [45, 45, 45, 45].forEach((n, i) => tone("sine", NOTE(n), .2 + i * .85, .5, .22, NOTE(n) * .8));                                                            // slow heartbeat
+    [57, 64, 69, 64, 60, 64, 69, 72].forEach((n, i) => soft(n, .2 + i * .425, .9, .05));
+    const ch = [[45, 57, 60, 64], [41, 57, 60, 65], [48, 55, 60, 64], [43, 55, 59, 62]], mel = [76, 0, 72, 74, 72, 0, 69, 0, 67, 0, 72, 76, 74, 0, 71, 0];
+    ch.forEach((c, i) => { const t = B + i * 1.55; tone("sine", NOTE(c[0]), t, 1.7, .2); c.slice(1).forEach(n => tone("triangle", NOTE(n), t, 1.8, .045)); [0, 1, 2, 1].forEach((k, j) => soft(c[k + 1] + 12, t + j * .3875, .7, .03)); });
+    mel.forEach((n, i) => { if (n) soft(n, B + i * .3875, 1.1, .075); });
+    const R = HOLO.ride; [57, 64, 69, 72, 76].forEach((n, i) => soft(n, R - 1 + i * .06, 1.4, .05));
+    noise(R + .3, 1.1, .05, 2600); tone("sine", NOTE(57), R + .3, 1.1, .1, NOTE(81)); [69, 72, 76, 81, 84, 88].forEach((n, i) => bell(NOTE(n), R + .4 + i * .11, .7, .05));   // surfs off
+  },
   retro: () => {                                                                                                   // 7 s show: start-up jingle, then a bouncy little 8-bit tune (written for Critters)
     arp("pulse12", [84, 79, 84, 88, 91], .15, .08, .08, .12);
     tone("pulse25", NOTE(96), .6, .4, .1); noise(.6, .05, .12, 8000);
@@ -734,7 +814,7 @@ function jingle(sp) {
 function sfx(k, sp = "") {
   if (k === "found" && !Q.get("foundsound")) return;   // the most common event: silent unless ?foundsound=1
   if (!SND || !SFX[k]) return;
-  if (k === "mega" || k === "megaintro" || k === "firework") { try { play(k); } catch (err) { } return; }    // timed to the show, so always from here
+  if (k === "mega" || k === "megaintro" || k === "firework" || k === "holo") { try { play(k); } catch (err) { } return; }    // timed to the show, so always from here
   if (k === "legendary" && sp) { jingle(sp); return; }              // always from here, also with ?sound=celeste
   if (Q.get("sound") === "celeste" && WS && WS.readyState === 1) {
     WS.send(JSON.stringify({ request: "DoAction", id: "snd", action: { name: Q.get("action") || "Critters" }, args: { critterSound: k } }));
@@ -760,6 +840,11 @@ connect();
 const DEMO = [
     { critters: "found", user: "majus_nuss", species: "frog", element: "nature", shiny: false, xmas: true, hat: "cyan", mods: "giant", name: "🎅 🐘 🍃 Nature Frog", rarity: "common", odds: 6564795, record: true, lang: "en" },
     { critters: "found", user: "knuffel_j", species: "frog", element: "ice", shiny: false, mods: "ghost", name: "👻 ❄️ Ice Frog", rarity: "common", odds: 273533, lang: "en" },
+    { critters: "found", user: "MoonMoth", species: "fox", element: "ice", shiny: false, mods: "holo", name: "🌈 ❄️ Ice Fox", rarity: "common", odds: 412876, lang: "en" },
+    { critters: "found", user: "Lucid", species: "bee", element: "fire", shiny: false, mods: "tiny,retro", name: "🔍 📼 🔥 Fire Bee", rarity: "common", odds: 287415, lang: "en" },
+    { critters: "shiny", user: "NightOwl42", species: "bat", element: "ice", shiny: true, mods: "giant", name: "✨ 🐘 ❄️ Ice Bat", rarity: "common", tries: 187, odds: 196608, lang: "en" },
+    { critters: "legendary", user: "supercrafter10", species: "yeti", element: "ice", shiny: false, xmas: true, hat: "pink", mods: "", name: "🎅 ❄️ Ice Yeti", rarity: "legendary", odds: 158220, lang: "en" },
+    { critters: "legendary", user: "knuffel_j", species: "yeti", element: "ice", shiny: true, mods: "", name: "✨ ❄️ Ice Yeti", rarity: "legendary", tries: 312, odds: 1843200, record: true, lang: "en" },
     { critters: "show", user: "majus_nuss", num: 12, stars: 2, count: 11, buddy: true, lang: "en",
       critter: { species: "cat", element: "flower", shiny: false, name: "🌸 Flower Cat", nick: "Mochi", rarity: "common", personality: 11, food: 44 } },
     { critters: "found", user: "majus_nuss", species: "cat", element: "", shiny: false, xmas: true, hat: "red", name: "🎅 Cat", lang: "en" },
