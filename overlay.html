@@ -682,6 +682,14 @@ function ac() {
   if (AC.state === "suspended") AC.resume();
   return AC;
 }
+// After a while of silence the browser closes its sound output, and the start of the next sound gets lost. An inaudible hum (25 Hz, -80 dB) keeps it open.
+let AWAKE = null;
+function stayAwake() {
+  if (!SND || AWAKE) return;
+  const a = ac(), g = a.createGain(); AWAKE = a.createOscillator();
+  AWAKE.frequency.value = 25; g.gain.value = .0001; AWAKE.connect(g).connect(a.destination); AWAKE.start();
+}
+addEventListener("load", () => { try { stayAwake(); } catch (err) { } });
 addEventListener("pointerdown", () => { if (SND) ac(); });   // a normal browser only allows sound after one click; OBS plays straight away
 const NOTE = n => 440 * Math.pow(2, (n - 69) / 12);          // note number -> Hz (60 = middle C)
 const WAVES = {};
