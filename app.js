@@ -439,8 +439,8 @@ const CMD_GROUPS = [
     ["!learn quick", "spend Stardust on the next skill level", "Sternenstaub für die nächste Skill-Stufe ausgeben"],
     ["!shop", "what you can buy with Stardust (!shop tags for the name tags)", "was es für Sternenstaub gibt (!laden, Namensschilder mit !laden namen)"],
     ["!buy gold", "coloured name tag, here and on stream: 750 a colour, Gold 1,500, Galaxy 2,500, Rainbow 4,000 (!nametag to change)", "buntes Namensschild, hier und im Stream: Farben 750, Gold 1.500, Galaxie 2.500, Regenbogen 4.000 (!kaufen gold, wechseln mit !namensschild)"],
-    ["!buy ball", "a toy for your buddy in the meadow on stream: ball 2,000, kite 3,000", "ein Spielzeug für deinen Buddy auf der Wiese im Stream: Ball 2.000, Drachen 3.000 (!kaufen ball)"],
-    ["!buy stars", "footprints your buddy leaves in the meadow: flowers 750, frost 750, stars 1,250", "Spuren, die dein Buddy auf der Wiese hinterlässt: Blumen 750, Frost 750, Sterne 1.250 (!kaufen sterne)"],
+    ["!buy ball", "a toy for your buddy in the meadow and parade on stream: ball 2,000, kite 3,000", "ein Spielzeug für deinen Buddy auf der Wiese und in der Parade im Stream: Ball 2.000, Drachen 3.000 (!kaufen ball)"],
+    ["!buy stars", "footprints your buddy leaves in the meadow and parade: flowers 750, frost 750, stars 1,250", "Spuren, die dein Buddy auf der Wiese und in der Parade hinterlässt: Blumen 750, Frost 750, Sterne 1.250 (!kaufen sterne)"],
     ["!wear kite", "put one of your things on or away", "eins deiner Sachen nehmen oder wegpacken (!tragen drachen)"]]],
   ["⚙️", "Settings & more", "Einstellungen & mehr", [
     ["!critterslanguage DE", "the game answers you in German (EN = English)", "das Spiel antwortet dir auf Deutsch (EN = Englisch)"],
@@ -614,9 +614,9 @@ function showShop() {
   $("#app").innerHTML = `<section class="hero shophero"><div><h1>🛍️ ${L("Stardust shop", "Sternenstaub-Shop")}</h1>
       <p>${L("Spend your Stardust ✨ on something pretty. Everything here is just for looks: no bonus, no better odds.", "Gib deinen Sternenstaub ✨ für etwas Schönes aus. Alles hier ist nur fürs Aussehen: kein Bonus, keine besseren Chancen.")}</p>
       <p>${L("You get Stardust with every <code>!explore</code>. Type the command in Twitch chat to buy. <code>!shop</code> shows how much you have.", "Sternenstaub bekommst du mit jedem <code>!explore</code>. Zum Kaufen tippst du den Befehl im Twitch-Chat. <code>!shop</code> zeigt, wie viel du hast.")}</p></div></section>
-    ${part("tag", "🏷️", L("Name tags", "Namensschilder"), L("Your name in colour, on this website and in the meadow on stream. Change it with <code>!nametag gold</code>, or <code>!nametag off</code>.", "Dein Name in Farbe, auf dieser Webseite und auf der Wiese im Stream. Wechseln mit <code>!namensschild gold</code> oder <code>!namensschild aus</code>."))}
-    ${part("toy", "🪁", L("Toys", "Spielzeug"), L("Your buddy plays with it in the meadow on stream.", "Dein Buddy spielt damit auf der Wiese im Stream."))}
-    ${part("steps", "👣", L("Footprints", "Spuren"), L("Your buddy leaves them behind in the meadow on stream.", "Dein Buddy hinterlässt sie auf der Wiese im Stream."))}
+    ${part("tag", "🏷️", L("Name tags", "Namensschilder"), L("Your name in colour, on this website and in the meadow and parade on stream. Change it with <code>!nametag gold</code>, or <code>!nametag off</code>.", "Dein Name in Farbe, auf dieser Webseite, auf der Wiese und in der Parade im Stream. Wechseln mit <code>!namensschild gold</code> oder <code>!namensschild aus</code>."))}
+    ${part("toy", "🪁", L("Toys", "Spielzeug"), L("Your buddy plays with it in the meadow and parade on stream.", "Dein Buddy spielt damit auf der Wiese und in der Parade im Stream."))}
+    ${part("steps", "👣", L("Footprints", "Spuren"), L("Your buddy leaves them behind in the meadow and parade on stream.", "Dein Buddy hinterlässt sie auf der Wiese und in der Parade im Stream."))}
     <p class="howto-note">${L("You keep everything you buy. Put things on or away with <code>!wear kite</code>, one of each kind at a time.", "Alles Gekaufte gehört dir für immer. Mit <code>!tragen drachen</code> nimmst du etwas oder packst es weg, von jeder Art eins.")}</p>
     ${strawberryShop()}`;
   $("#app").querySelectorAll("[data-copy]").forEach(b => b.onclick = async () => {

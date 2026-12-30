@@ -24,6 +24,11 @@
     background: rgba(30, 24, 52, .82); border: 2px solid rgba(143, 127, 216, .8); text-shadow: 0 1px 0 #1a1430; }
   .tag.leg { border-color: #ffd166; color: #ffe9a8; box-shadow: 0 0 10px rgba(255, 209, 102, .6); }
   .tag.shiny { border-color: #ffe27a; }
+  /* bought name tag colours (Stardust shop), the same as in the meadow */
+  .tag b { font-weight: 800; }
+  .tag b.grad { background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; animation: tagrun 5.2s linear infinite; }
+  @keyframes tagrun { from { background-position: 200% 0; } to { background-position: 0 0; } }
+  #things { position: absolute; left: 0; bottom: 0; image-rendering: pixelated; }
   .body { position: relative; }
   .hop { animation: hop .55s cubic-bezier(.3, 0, .4, 1) 2; }
   @keyframes hop { 50% { transform: translateY(-34px); } }
@@ -119,7 +124,7 @@
 </style>
 </head>
 <body>
-<div id="ground"></div>
+<div id="ground"><canvas id="things"></canvas></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="gb" color-interpolation-filters="sRGB">
   <feColorMatrix type="matrix" values=".3 .59 .11 0 0  .3 .59 .11 0 0  .3 .59 .11 0 0  0 0 0 1 0"/>
   <feComponentTransfer><feFuncR type="linear" slope="1.35" intercept="-.08"/><feFuncG type="linear" slope="1.35" intercept="-.08"/><feFuncB type="linear" slope="1.35" intercept="-.08"/></feComponentTransfer>
@@ -145,15 +150,82 @@ const HATS = ["red", "blue", "pink", "cyan"];
 const walkers = new Map();     // user name (lower case) -> walker
 const rnd = (a, b) => a + Math.random() * (b - a);
 
+// 🏷️ name tag colours, ⚽🪁 toys and 👣 footprints from the Stardust shop: the same as in meadow.src.html
+const TAGS = { red: "#ff7b7b", orange: "#ffac5c", green: "#8fe07a", blue: "#7fc4ff", pink: "#ff9ad0", purple: "#c9a2ff", gold: ["#fff3b0", "#ffc83a", "#fff3b0"], galaxy: ["#8fa2ff", "#e08bff", "#7ff0e4", "#8fa2ff"], rainbow: ["#ff7b7b", "#ffd35c", "#8fe07a", "#7fc4ff", "#d79bff", "#ff7b7b"] };
+function tagName(d) {
+  const t = TAGS[d.tag], n = esc(d.user);
+  return !t ? n : typeof t === "string" ? `<b style="color:${t}">${n}</b>` : `<b class="grad" style="background-image:linear-gradient(90deg,${t.join(",")})">${n}</b>`;
+}
+const U = Math.max(1, Math.round(SIZE)), cv = document.getElementById("things"), X = cv.getContext("2d");      // U = one pixel of the toys
+function fit() { cv.width = innerWidth; cv.height = Math.round(150 * SIZE); X.imageSmoothingEnabled = false; }
+fit(); addEventListener("resize", fit);
+const R = (c, x, y, w, h) => { X.fillStyle = c; X.fillRect(Math.round(x), Math.round(y), w * U, h * U); };
+const BCOL = { o: "#2a1f3a", w: "#ffffff", r: "#ff6b6b", b: "#5aa9ff", y: "#ffd35c", g: "#6fd06a" };
+const BALL = ["..ooooo..", ".owwrrwo.", "owwrrrbbo", "owwrrbbbo", "oyywwbbbo", "oyyywwggo", "oyyywgggo", ".oywgggo.", "..ooooo.."];
+const KITE = ["....o....", "...oro...", "..orryo..", ".orrryyo.", "orrrryyyo", "obbbbgggo", ".obbbggo.", "..obbgo..", "...obo...", "....o...."];
+const pic = (rows, turn) => {
+  const k = document.createElement("canvas"); k.width = rows[0].length; k.height = rows.length; const q = k.getContext("2d");
+  rows.forEach((row, y) => [...row].forEach((h, x) => { if (!BCOL[h]) return; let a = x, b = y; for (let i = 0; i < turn; i++) [a, b] = [8 - b, a]; q.fillStyle = BCOL[h]; q.fillRect(a, b, 1, 1); }));
+  return k;
+};
+const ballPics = [0, 1, 2, 3].map(n => pic(BALL, n)), kitePic = pic(KITE, 0);
+const PIX = { flowers: [["#ff9ad0", "#ffe27a"], ["#ffffff", "#ffd35c"], ["#b9a2ff", "#fff3b0"]], stars: [["#ffd35c", "#fffbe0"], ["#fff3b0", "#ffffff"]], frost: [["#bfeaff", "#ffffff"], ["#8fd0f5", "#e6f8ff"]] };
+const PRINT_S = 7;                                         // seconds a footprint stays
+let prints = [], dirty = false;
+function stepPrints(w, mid) {
+  const p = PIX[w.steps]; if (!p) return;
+  if (w.fx === undefined) w.fx = mid;
+  if (Math.abs(mid - w.fx) < 13 * U || prints.length > 400) return;
+  w.fx = mid; w.side = !w.side;
+  prints.push({ k: w.steps, q: p[Math.random() * p.length | 0], x: mid + rnd(-2, 2) * U, y: cv.height - (w.side ? 4 : 7) * U, t: 0 });
+}
+function drawPrints(dt, now) {
+  prints = prints.filter(p => (p.t += dt) < PRINT_S);
+  for (const { k, q: [a, b], x, y, t } of prints) {
+    X.globalAlpha = Math.min(1, t * 4, (PRINT_S - t) / 3);
+    if (k === "flowers") { R("#4c9a4a", x, y + U, 1, 2); R(a, x - U, y - U, 3, 1); R(a, x, y - 2 * U, 1, 3); R(b, x, y - U, 1, 1); }
+    else if (k === "stars") { const n = Math.sin(now / 260 + x) > .2 ? 2 : 1; R(a, x - n * U, y, n * 2 + 1, 1); R(a, x, y - n * U, 1, n * 2 + 1); R(b, x, y, 1, 1); }
+    else { R(a, x - 2 * U, y, 5, 1); R(a, x, y - 2 * U, 1, 5); for (const i of [-1, 1]) for (const j of [-1, 1]) R(b, x + i * U, y + j * U, 1, 1); }
+  }
+  X.globalAlpha = 1;
+}
+function drawKite(w, mid, now) {                           // flies behind them on a string, above the name tag, with a tail of little bows
+  const s = now / 900 + w.ph, h = cv.height, b = w.lean, tall = 32 * w.s;
+  const kx = mid - b * (tall * .5 + (18 + Math.sin(s) * 4) * U), ky = Math.max(9 * U, h - tall - 46 - 8 * U + Math.sin(s * 1.7) * 4 * U), hx = mid - b * tall * .2, hy = h - tall * .4;
+  X.globalAlpha = .8; for (let i = 0; i <= 60; i++) { const p = i / 60; X.fillStyle = "#f4efff"; X.fillRect(Math.round(hx + (kx - hx) * p), Math.round(hy + (ky + 5 * U - hy) * p + Math.sin(p * Math.PI) * 6 * U), 2, 2); } X.globalAlpha = 1;
+  for (let i = 1; i < 5; i++) { const tx = kx - b * i * 2.2 * U + Math.sin(s * 2.4 - i) * 2 * U, ty = ky + (4 + i * 4) * U; R(["#ff6b6b", "#ffd35c", "#6fd06a", "#5aa9ff"][i - 1], tx - U, ty, 3, 1); R("#2a1f3a", tx, ty + U, 1, 1); }
+  const z = Math.round(U * 1.4); X.drawImage(kitePic, Math.round(kx - 4.5 * z), Math.round(ky - 6 * z), 9 * z, 10 * z);
+}
+function drawBall(w, mid, now) {                           // walking: rolls ahead; standing: they bounce it
+  const walk = w.pause <= 0, up = Math.abs(Math.sin(now / (walk ? 260 : 420) + w.ph)) * (walk ? 3 : 17) * U, x = mid + w.lean * ((w.width || 80) / 2 + 5 * U), y = cv.height - 2;
+  X.fillStyle = "rgba(0,0,0,.25)"; X.beginPath(); X.ellipse(x, y - U, 4 * U - up * .08, 1.3 * U, 0, 0, 7); X.fill();
+  X.drawImage(ballPics[(walk ? now / 150 | 0 : now / 420 + w.ph | 0) % 4], Math.round(x - 4.5 * U), Math.round(y - 9 * U - up), 9 * U, 9 * U);
+}
+function drawThings(dt, now) {
+  const all = [...walkers.values()], busy = prints.length || all.some(w => w.toy || w.steps);
+  if (!busy && !dirty) return;                             // nobody owns anything: no work for the stream PC
+  X.clearRect(0, 0, cv.width, cv.height); dirty = !!busy;
+  for (const w of all) if (!w.fading) stepPrints(w, w.x + w.el.offsetWidth / 2);
+  drawPrints(dt, now);
+  for (const w of all) {
+    if (!w.toy || w.fading) continue;
+    if (w.ph === undefined) { w.ph = rnd(0, 6); w.lean = w.dir; }
+    w.lean += Math.sign(w.dir - w.lean) * Math.min(Math.abs(w.dir - w.lean), dt * 2.5);        // swings over to the other side when they turn around
+    const mid = w.x + w.el.offsetWidth / 2;
+    if (w.toy === "kite") drawKite(w, mid, now); else if (w.toy === "ball") drawBall(w, mid, now);
+  }
+}
+
 function look(w, d) {
-  const key = [d.species, d.element, d.shiny, d.nick, d.crown, d.user, d.mods, d.hat].join("|");
+  const key = [d.species, d.element, d.shiny, d.nick, d.crown, d.user, d.mods, d.hat, d.tag].join("|");
+  w.toy = d.toy || ""; w.steps = d.steps || "";
   if (w.key === key) return;
   w.key = key; w.left = LEFT.has(d.species);
   const v = d.element ? (d.shiny ? "shiny_" : "") + d.element : d.shiny ? "shiny" : "normal";
   const g = GLOW[d.element && d.shiny ? "shiny_" + d.element : d.element] || (d.shiny ? "#ffe27a" : "");
   const mods = d.mods || "", leg = d.rarity === "legendary";
   const s = SIZE * (leg ? 1.35 : 1) * (mods.includes("tiny") ? .55 : mods.includes("giant") ? 1.45 : 1);   // 🔍 tiny / 🐘 giant look
-  const name = (d.crown ? "👑 " : "") + esc(d.user) + (d.nick ? ` · “${esc(d.nick)}”` : "");
+  const name = (d.crown ? "👑 " : "") + tagName(d) + (d.nick ? ` · “${esc(d.nick)}”` : "");
   const fw = ["gold", "pink", "blue", "green"].findIndex(k => mods.includes("fw" + k));
   let sparks = "";
   if (d.shiny) for (let i = 0; i < 4; i++)
@@ -169,6 +241,7 @@ function look(w, d) {
     `${g ? `--g:${g};` : ""}background-image:url('sprites/${encodeURIComponent(d.species)}.png?r=${ROWS.length}')">${d.hat ? `<i class="hat" style="--hr:${Math.max(0, HATS.indexOf(d.hat))};background-image:url('sprites/hats/${encodeURIComponent(d.species)}.png')"></i>` : ""}${fx}</div></div>${"</div>".repeat(wrap.length)}${sparks}</div>`;
   w.spr = w.el.querySelector(".crop");          // turned around as a whole, so a cropped sprite stays cropped
   w.body = w.el.querySelector(".body");
+  w.s = s;
   w.width = 32 * s * (1 - (CROP[d.species] || 0) - (CROP_RIGHT[d.species] || 0));
 }
 function cropStyle(species, s) {
@@ -190,6 +263,7 @@ function upsert(d, hop) {
   }
   w.seen = Date.now();
   w.el.classList.remove("gone");
+  for (const k of ["tag", "toy", "steps"]) { if (d[k] === undefined) d[k] = w["own_" + k]; w["own_" + k] = d[k]; }      // a "buddy" event doesn't bring them along
   look(w, d);
   if (hop && w.body) { w.body.classList.remove("hop"); void w.body.offsetWidth; w.body.classList.add("hop"); }
 }
@@ -215,6 +289,7 @@ function frame(now) {
     w.el.style.transform = `translateX(${w.x.toFixed(1)}px)`;
     if (w.spr) w.spr.classList.toggle("flip", (w.dir < 0) !== w.left);
   }
+  drawThings(dt, now);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -243,12 +318,13 @@ connect();
 window.critterParade = handle;
 
 if (Q.get("test")) {
+  const DEMO_OWN = { Elundef: { tag: "galaxy", toy: "kite" }, majus_nuss: { tag: "gold", toy: "ball", steps: "frost" }, lonosgames: { tag: "rainbow", toy: "kite", steps: "flowers" }, m4rlonvb: { tag: "pink", steps: "stars" }, Kevin: { toy: "ball" } };
   const demo = [
     ["majus_nuss", "otter", "water"], ["lonosgames", "fox", "fire"], ["m4rlonvb", "red_panda", "", true], ["Elundef", "gremlin", "", false, "legendary", true],
     ["FerrariKing9", "axolotl", "flower"], ["lucid", "penguin", "ice"], ["Kevin", "hedgehog", ""], ["Mia", "yeti", "ice", false, "legendary"],
     ["Grinder", "cat", "shadow", true], ["Nova", "rabbit", "light"] ];
   handle({ critters: "parade", list: demo.map(([user, species, element, shiny, rarity, crown]) =>
-    ({ user, species, element, shiny: !!shiny, rarity: rarity || "common", crown: !!crown, nick: user === "Kevin" ? "Spike" : "" })) });
+    ({ user, species, element, ...DEMO_OWN[user], shiny: !!shiny, rarity: rarity || "common", crown: !!crown, nick: user === "Kevin" ? "Spike" : "" })) });
   setInterval(() => handle({ critters: "walker", walker: { user: "lonosgames", species: "fox", element: "fire", shiny: false } }), 9000);
   setInterval(() => handle({ critters: "parade", list: [] }), 60000);
   for (const w of walkers.values()) w.seen = Date.now() + 1e9;   // demo walkers never leave
